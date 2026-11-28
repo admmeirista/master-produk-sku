@@ -29,6 +29,13 @@ function catalogReviewActivateMatched_(user, input) {
   const ids=pending.slice(0,limit);ids.forEach(id=>catalogReviewActivateTarget_(user,id));
   return {activated:ids.length,remaining:Math.max(0,pending.length-ids.length),blocked:blocked.length};
 }
+/** Migrasi sekali jalan melalui antrean data resmi aplikasi; dapat dilanjutkan setelah batas waktu. */
+function catalogReviewActivateMatchedJob_(user, deadline) {
+  let total=0,result={remaining:1,blocked:0};
+  do {result=catalogReviewActivateMatched_(user,{limit:100});total+=result.activated;}
+  while(result.remaining&&Date.now()<(deadline||Date.now()+30000)-30000);
+  return {done:result.remaining===0,activated:total,remaining:result.remaining,blocked:result.blocked};
+}
 function catalogReviewTarget_(id, context) {
   if(context&&context.targets)return context.targets[id]||null;
   const v=(context?context.variants:db_('PRODUCT_VARIANTS')).byId(id);
