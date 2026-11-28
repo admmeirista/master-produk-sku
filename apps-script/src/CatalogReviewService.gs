@@ -1,4 +1,34 @@
-/** Pemeriksaan katalog eksternal: hanya menautkan barang ke SKU master, tidak mengalokasikan SKU. */
+/** Pemeriksaan katalog eksternal: menautkan dan mengaktifkan SKU yang cocok, tanpa mengalokasikan kode baru. */
+function catalogReviewActivateTarget_(user, id) {
+  const V=db_('PRODUCT_VARIANTS'),P=db_('MASTER_PRODUCTS'),v=V.byId(id),p=v&&P.byId(v.ProductID);
+  if(!v||!p||['ACTIVE','DRAFT'].indexOf(v.Status)<0||['ACTIVE','DRAFT'].indexOf(p.Status)<0)throw new AppError('SKU atau parent tidak tersedia untuk diaktifkan.');
+  const ts=now_(),reason='Kecocokan katalog disetujui; diaktifkan ke master SKU';let changed=false;
+  if(v.Status==='DRAFT'){
+    lifecycleCheck_(v.Status,'ACTIVE',reason,'SKU '+v.SKU);
+    V.update(v,{Status:'ACTIVE',UpdatedAt:ts});recordLifecycle_(user,'variant',v.VariantID,p.ProductID,'DRAFT','ACTIVE',reason);
+    audit_(user.email,'variant.status','variant',v.VariantID,{status:'DRAFT'},{status:'ACTIVE',sku:v.SKU},{productId:p.ProductID,reason});changed=true;
+  }
+  if(p.Status==='DRAFT'||changed){
+    const from=p.Status;if(from==='DRAFT')lifecycleCheck_(from,'ACTIVE',reason,'Produk '+p.ProductName);
+    P.update(p,{Status:'ACTIVE',UpdatedBy:user.email,UpdatedAt:ts,Version:(Number(p.Version)||1)+1});
+    if(from==='DRAFT'){recordLifecycle_(user,'product',p.ProductID,p.ProductID,from,'ACTIVE',reason);audit_(user.email,'product.status','product',p.ProductID,{status:from},{status:'ACTIVE'},{reason});}
+  }
+  return changed;
+}
+/** Aktivasi bertahap untuk pasangan pasti. Draft saudara yang belum cocok tidak ikut diaktifkan. */
+function catalogReviewActivateMatched_(user, input) {
+  const limit=Math.min(100,Math.max(1,Number(input&&input.limit)||100)),sources=indexBy_(db_('CATALOG_SOURCES').rows(),'SourceProductID'),seen={},pending=[],blocked=[];
+  db_('CATALOG_REVIEWS').rows().forEach(r=>{
+    if(['MATCHED','CONFIRMED'].indexOf(r.Status)<0||r.ReviewKind==='GROUPING')return;
+    const t=r.TargetVariantID&&catalogReviewTarget_(r.TargetVariantID);if(!t||!t.usable)return;
+    if(t.status==='ACTIVE'&&t.parentStatus==='ACTIVE')return;
+    const source=sources[r.SourceProductID],key=s=>cleanBarcode(s).padStart(14,'0');
+    if(catalogIdentityConflicts_(r.SourceName,t.name,t.attributes).length||(source&&source.Status==='MAPPED'&&source.VariantID!==t.id)||(r.Status==='MATCHED'&&r.SourceGTIN&&key(r.SourceGTIN)!==key(t.gtin))){blocked.push(r.ReviewID);return;}
+    if(!seen[t.id]){seen[t.id]=true;pending.push(t.id);}
+  });
+  const ids=pending.slice(0,limit);ids.forEach(id=>catalogReviewActivateTarget_(user,id));
+  return {activated:ids.length,remaining:Math.max(0,pending.length-ids.length),blocked:blocked.length};
+}
 function catalogReviewTarget_(id, context) {
   if(context&&context.targets)return context.targets[id]||null;
   const v=(context?context.variants:db_('PRODUCT_VARIANTS')).byId(id);
@@ -61,6 +91,7 @@ function catalogReviewResolve_(user,p) {
     }
     if(key(source)!==key(target.gtin)&&!p.confirmDifference)throw new AppError('GTIN sumber berbeda dari master. Konfirmasikan perbedaannya setelah diperiksa.');
   }
+  if(target)catalogReviewActivateTarget_(user,target.id);
   const before={status:r.Status,target:r.TargetVariantID},ts=now_();
   db_('CATALOG_REVIEWS').update(r,{Status:p.action==='confirm'?'CONFIRMED':p.action==='ignore'?'IGNORED':'REVIEW',TargetVariantID:target?target.id:p.action==='reopen'?'':r.TargetVariantID,ReviewedBy:user.email,ReviewedAt:ts,ReviewNote:cleanText(p.note).slice(0,1000),Version:(Number(r.Version)||1)+1});
   audit_(user.email,'catalog.review','catalog_review',r.ReviewID,before,{status:r.Status,target:r.TargetVariantID});return catalogReviewView_(r,true);

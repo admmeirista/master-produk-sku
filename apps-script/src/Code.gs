@@ -41,6 +41,7 @@ const ROUTES = {
   'catalogReview.get': { perm: 'product.read', fn: (u,p) => catalogReviewGet_(p.id) },
   'catalogReview.search': { perm: 'product.read', fn: (u,p) => catalogReviewSearch_(p.q) },
   'catalogReview.resolve': { perm: 'product.write', write: true, fn: (u,p) => catalogReviewResolve_(u,p) },
+  'catalogReview.activateMatched': { perm: 'product.write', write: true, fn: (u,p) => catalogReviewActivateMatched_(u,p) },
   'app.dataVersion': { perm: 'product.read', fn: () => ({data:dataVersion_()}) },
   'app.versions': { perm: 'product.read', fn: () => ({ui:appUiVersion_(),data:dataVersion_()}) },
   'dashboard.get': { perm: 'product.read', fn: () => dashboard_() },
