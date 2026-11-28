@@ -254,7 +254,7 @@ Pages.products = function (main, arg) {
       return;
     }
     var th = function (k, t, cls) { return '<th class="' + (cls || '') + '" data-sort="' + k + '" style="cursor:pointer">' + t + (f.sort === k ? (f.dir === 'asc' ? ' ↑' : ' ↓') : '') + '</th>'; };
-    box.innerHTML = '<div class="tablewrap" style="max-height:none"><table class="t prod-t"><thead><tr><th class="c-exp"></th>' + th('productNo', 'SKU Parent', 'c-code') + th('name', 'Nama SKU Parent') + th('skus', 'SKU Produk', 'num c-num') + '<th class="c-bc">Kelengkapan</th><th class="c-st">Status</th><th class="c-act"></th></tr></thead><tbody>' +
+    box.innerHTML = '<div class="tablewrap product-table"><table class="t prod-t"><thead><tr><th class="c-exp"></th>' + th('productNo', 'SKU Parent', 'c-code') + th('name', 'Nama SKU Parent') + th('skus', 'SKU Produk', 'num c-num') + '<th class="c-bc">Kelengkapan</th><th class="c-st">Status</th><th class="c-act"></th></tr></thead><tbody>' +
       d.rows.map(function (r) {
         return '<tr data-id="' + esc(r.id) + '"' + (r.status !== 'ACTIVE' ? ' class="off"' : '') + '><td class="c-exp"><button class="exp" data-exp title="Lihat Kode SKU Produk">' + icon('chevron') + '</button></td>' +
           '<td class="sku nowrap c-code">' + esc(r.productCode) + '</td>' +
