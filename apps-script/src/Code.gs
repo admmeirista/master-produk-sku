@@ -290,7 +290,7 @@ function autoSchema_() {
 }
 
 /** Naikkan bila ensureData_ / DATA_JOBS_ membawa migrasi data baru (memicu pembaruan otomatis sekali). */
-const DATA_MIGRATION_VERSION_ = 26;
+const DATA_MIGRATION_VERSION_ = 27;
 
 /**
  * Import data sekali jalan (mis. katalog pemasok) lewat jalur import produk biasa: tercatat di Riwayat import & audit
@@ -325,8 +325,6 @@ const DATA_JOBS_ = [
   { id: 'job_shopee_sales_20261116', run: (user) => shopeeSalesSeed_(user) },
   { id: 'job_shopee_template_20261116', run: (user) => shopeeOriginalTemplateSeed_(user) },
   { id: 'job_shopee_sales_sheet3_20261117', run: (user) => shopeeSalesSeed_(user) },
-  // Aktivasi pasangan katalog yang sudah cocok, sesuai permintaan pemilik 29 Nov 2026.
-  { id: 'job_catalog_matched_active_20261129v2', run: (user, deadline) => catalogReviewActivateMatchedJob_(user, deadline) },
 ];
 /** Mengembalikan false bila masih ada job yang belum selesai (batas waktu ±4 menit per eksekusi; dilanjutkan berikutnya). */
 function runDataJobs_() {
