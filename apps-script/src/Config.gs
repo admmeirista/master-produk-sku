@@ -32,7 +32,8 @@ const DB_SPREADSHEET_ID = '11f_luP2oWDJHklnG4BjxWTjXXRA57XuO-un6tuAJbm4'; // fil
  *   CHANNEL_SKU_MAPPING = EXTERNAL_SKU_MAPPINGS (juga menyimpan Legacy SKU, System = "legacy")
  */
 const SCHEMA = {
-  CATALOG_REVIEWS: ['ReviewID', 'Source', 'SourceProductID', 'SourceName', 'SourceBrand', 'SourceGTIN', 'SourceURL', 'SourceImageURL', 'Status', 'Confidence', 'TargetVariantID', 'Reason', 'PreviousReason', 'CandidatesJson', 'AnalyzedAt', 'ReviewedBy', 'ReviewedAt', 'ReviewNote', 'Version'],
+  CATALOG_REVIEWS: ['ReviewID', 'Source', 'SourceProductID', 'SourceName', 'SourceBrand', 'SourceGTIN', 'SourceURL', 'SourceImageURL', 'Status', 'Confidence', 'TargetVariantID', 'Reason', 'PreviousReason', 'CandidatesJson', 'AnalyzedAt', 'ReviewedBy', 'ReviewedAt', 'ReviewNote', 'Version', 'ReviewKind', 'ParentCandidatesJson'],
+  CATALOG_SOURCES: ['SourceID', 'SourceProductID', 'SourceName', 'SourceGTIN', 'SourceURL', 'ProductID', 'VariantID', 'SKU', 'GTIN', 'OriginalSKU', 'Status', 'UpdatedAt'],
   SHOPEE_BATCHES: ['BatchID', 'FileName', 'StoreAccount', 'FileID', 'ManifestID', 'TotalRows', 'ImportedRows', 'Status', 'CreatedBy', 'CreatedAt'],
   // ---- sistem
   Settings: ['key', 'value', 'updated_by', 'updated_at'],
@@ -101,6 +102,7 @@ const NUMBER_COLS = { LengthCm: 1, WidthCm: 1, HeightCm: 1, GrossWeightGrams: 1,
 const BOOL_COLS = { HasVariants: 1, IsDefault: 1, IsBaseUnit: 1, IsTradeItem: 1, VerifiedOfficial: 1, IsActive: 1, is_active: 1, BatchTracking: 1, ExpiryTracking: 1, Selectable: 1, SpecMismatch: 1 };
 const JSON_COLS = { VariantAttributes: 1, BeforeJson: 1, AfterJson: 1, MetaJson: 1, ReportJson: 1, ResultJson: 1 };
 JSON_COLS.CandidatesJson = 1;
+JSON_COLS.ParentCandidatesJson = 1;
 Object.assign(NUMBER_COLS, { Price: 1, Stock: 1, SaleQuantity: 1, SourceRow: 1 });
 JSON_COLS.ExpectedComponents = 1;
 

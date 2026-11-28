@@ -5,18 +5,26 @@ function catalogReviewTarget_(id, context) {
   if(!v)return null;
   const p=(context?context.products:db_('MASTER_PRODUCTS')).byId(v.ProductID);if(!p)return null;
   const b=(context?context.brands:db_('MASTER_BRANDS')).byId(p.BrandID)||{};
-  return {id:v.VariantID,productId:p.ProductID,sku:v.SKU,parentSku:p.ProductCode,name:variantDisplayName_(v),gtin:v.GTIN||'',brand:b.BrandName||'',imageUrl:v.ImageUrl||p.ImageUrl||'',status:v.Status,parentStatus:p.Status,usable:['ACTIVE','DRAFT'].indexOf(v.Status)>=0&&['ACTIVE','DRAFT'].indexOf(p.Status)>=0};
+  return {id:v.VariantID,productId:p.ProductID,sku:v.SKU,parentSku:p.ProductCode,name:variantDisplayName_(v),gtin:v.GTIN||'',brand:b.BrandName||'',imageUrl:v.ImageUrl||p.ImageUrl||'',attributes:v.VariantAttributes||[],status:v.Status,parentStatus:p.Status,usable:['ACTIVE','DRAFT'].indexOf(v.Status)>=0&&['ACTIVE','DRAFT'].indexOf(p.Status)>=0};
 }
 function catalogReviewView_(r, detail, context) {
-  const candidates=(Array.isArray(r.CandidatesJson)?r.CandidatesJson:[]).map(x=>Object.assign({},x,{target:catalogReviewTarget_(x.variantId,context)})).filter(x=>x.target);
-  const target=r.TargetVariantID?catalogReviewTarget_(r.TargetVariantID,context):null;
-  const out={id:r.ReviewID,name:r.SourceName,brand:r.SourceBrand,gtin:r.SourceGTIN,url:r.SourceURL,status:r.Status,confidence:Number(r.Confidence)||0,reason:r.Reason,target:target||candidates[0]&&candidates[0].target||null,version:Number(r.Version)||1,candidateCount:candidates.length};
-  if(detail)Object.assign(out,{imageUrl:r.SourceImageURL,previousReason:r.PreviousReason,candidates,reviewNote:r.ReviewNote||'',reviewedBy:r.ReviewedBy||'',reviewedAt:r.ReviewedAt||'',analyzedAt:r.AnalyzedAt});
+  const candidates=(Array.isArray(r.CandidatesJson)?r.CandidatesJson:[]).map(x=>Object.assign({},x,{target:catalogReviewTarget_(x.variantId,context)})).filter(x=>x.target&&!catalogIdentityConflicts_(r.SourceName,x.target.name,x.target.attributes).length);
+  let target=r.TargetVariantID?catalogReviewTarget_(r.TargetVariantID,context):null;if(target&&catalogIdentityConflicts_(r.SourceName,target.name,target.attributes).length)target=null;
+  const confidence=target?(Number(r.Confidence)||0):candidates.length?Math.min(Number(r.Confidence)||0,Number(candidates[0].score)||0):0;
+  const out={id:r.ReviewID,name:r.SourceName,brand:r.SourceBrand,gtin:r.SourceGTIN,url:r.SourceURL,status:r.Status,confidence,reason:r.Reason,target:target||candidates[0]&&candidates[0].target||null,version:Number(r.Version)||1,candidateCount:candidates.length};
+  if(detail)Object.assign(out,{imageUrl:r.SourceImageURL,previousReason:r.PreviousReason,candidates,reviewKind:r.ReviewKind||'IDENTITY',parentCandidates:r.ParentCandidatesJson||null,reviewNote:r.ReviewNote||'',reviewedBy:r.ReviewedBy||'',reviewedAt:r.ReviewedAt||'',analyzedAt:r.AnalyzedAt});
   return out;
 }
 function catalogReviewSnapshot_(detail) {
   const version=dataVersion_(),key=(detail?'cr2detail:':'cr2list:')+version,hit=cacheGetBig_(key);if(hit)return hit;
-  const context={variants:db_('PRODUCT_VARIANTS'),products:db_('MASTER_PRODUCTS'),brands:db_('MASTER_BRANDS')},all=db_('CATALOG_REVIEWS').rows(),targets={},records={},counts={REVIEW:0,MATCHED:0,NO_PHOTO:0,CONFIRMED:0,IGNORED:0};
+  const context={variants:db_('PRODUCT_VARIANTS'),products:db_('MASTER_PRODUCTS'),brands:db_('MASTER_BRANDS')},sourceIndex=indexBy_(db_('CATALOG_SOURCES').rows(),'SourceProductID'),all=db_('CATALOG_REVIEWS').rows().map(raw=>{
+    const r=Object.assign({},raw,{CandidatesJson:(raw.CandidatesJson||[]).slice()}),source=sourceIndex[r.SourceProductID],t=source&&source.Status==='MAPPED'?catalogReviewTarget_(source.VariantID,context):null;if(r.ReviewKind==='GROUPING'&&r.Status!=='IGNORED')r.Status='REVIEW';
+    if(t&&t.usable&&cleanBarcode(t.gtin)===cleanBarcode(source.GTIN)&&!catalogIdentityConflicts_(r.SourceName,t.name,t.attributes).length){
+      r.CandidatesJson=r.CandidatesJson.filter(x=>x.variantId!==t.id);r.CandidatesJson.unshift({variantId:t.id,score:100,evidence:source.GTIN?'GTIN dan variasi sama':'Identitas sumber katalog sama',issues:[]});
+      if(r.Status==='CONFIRMED'&&r.TargetVariantID&&r.TargetVariantID!==t.id){r.Status='REVIEW';r.TargetVariantID='';r.Reason='Persetujuan sebelumnya mengarah ke variasi lain. Periksa SKU dengan GTIN yang sesuai.';}
+    }
+    return r;
+  }),targets={},records={},counts={REVIEW:0,MATCHED:0,NO_PHOTO:0,CONFIRMED:0,IGNORED:0};
   all.forEach(r=>{counts[r.Status]=(counts[r.Status]||0)+1;records[r.ReviewID]=r;const ids=(r.CandidatesJson||[]).map(c=>c.variantId).concat(r.TargetVariantID||[]);ids.forEach(id=>{if(id&&!Object.prototype.hasOwnProperty.call(targets,id))targets[id]=catalogReviewTarget_(id,context);});});
   const views=all.map(r=>{const v=catalogReviewView_(r,false,{targets});v.searchText=[r.SourceName,r.SourceBrand,r.SourceGTIN,r.Reason,(r.CandidatesJson||[]).map(x=>targets[x.variantId]&&targets[x.variantId].sku).join(' '),v.target&&v.target.sku].join(' ').toLowerCase();return v;});
   const list={views,counts},details={records,targets};cachePutBig_('cr2list:'+version,list);cachePutBig_('cr2detail:'+version,details);return detail?details:list;
@@ -41,7 +49,9 @@ function catalogReviewResolve_(user,p) {
   if(['confirm','ignore','reopen'].indexOf(p.action)<0)throw new AppError('Tindakan tidak valid');
   let target=null;
   if(p.action==='confirm'){
+    if(r.ReviewKind==='GROUPING')throw new AppError('Pengelompokan parent masih perlu diperiksa. Atur variasi melalui Edit produk sebelum menutup pemeriksaan ini.');
     target=catalogReviewTarget_(p.variantId);if(!target||!target.usable)throw new AppError('Pilih SKU master aktif atau Draft yang masih tersedia.');
+    const identityIssues=catalogIdentityConflicts_(r.SourceName,target.name,target.attributes);if(identityIssues.length)throw new AppError(identityIssues.join('; ')+'. Pilih SKU untuk variasi yang sama.');
     if(String(p.expectedGTIN||'')!==target.gtin)throw new AppError('GTIN master sudah berubah. Periksa kembali kandidat.',[],'CONFLICT');
     const source=cleanBarcode(r.SourceGTIN),key=s=>cleanBarcode(s).padStart(14,'0');
     if(source&&validateGtin(source).ok){
