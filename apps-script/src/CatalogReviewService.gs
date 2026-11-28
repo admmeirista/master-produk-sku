@@ -23,7 +23,9 @@ function catalogReviewActivateMatched_(user, input) {
     const t=r.TargetVariantID&&catalogReviewTarget_(r.TargetVariantID);if(!t||!t.usable)return;
     if(t.status==='ACTIVE'&&t.parentStatus==='ACTIVE')return;
     const source=sources[r.SourceProductID],key=s=>cleanBarcode(s).padStart(14,'0');
-    if(catalogIdentityConflicts_(r.SourceName,t.name,t.attributes).length||(source&&source.Status==='MAPPED'&&source.VariantID!==t.id)||(r.Status==='MATCHED'&&r.SourceGTIN&&key(r.SourceGTIN)!==key(t.gtin))){blocked.push(r.ReviewID);return;}
+    // Kode katalog 99x bukan GTIN pabrik. Identitas sumber yang sudah tersimpan tetap sah; GTIN master tidak diisi kode tersebut.
+    const sourceIdentityOnly=!t.gtin&&r.SourceGTIN&&!validateManufacturerGtin(r.SourceGTIN).ok&&source&&source.Status==='MAPPED'&&source.VariantID===t.id;
+    if(catalogIdentityConflicts_(r.SourceName,t.name,t.attributes).length||(source&&source.Status==='MAPPED'&&source.VariantID!==t.id)||(r.Status==='MATCHED'&&r.SourceGTIN&&key(r.SourceGTIN)!==key(t.gtin)&&!sourceIdentityOnly)){blocked.push(r.ReviewID);return;}
     if(!seen[t.id]){seen[t.id]=true;pending.push(t.id);}
   });
   const ids=pending.slice(0,limit);ids.forEach(id=>catalogReviewActivateTarget_(user,id));
