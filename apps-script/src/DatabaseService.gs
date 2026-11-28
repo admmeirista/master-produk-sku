@@ -373,6 +373,7 @@ function allocateSku_(skuOwner) {
 // ------------------------------------------------------------------ versi data (untuk cache direktori)
 
 const DATA_TABLES_ = { SHOPEE_LISTINGS: 1, PRODUCT_DIMENSIONS: 1, MASTER_BRANDS: 1, MASTER_CATEGORIES: 1, MASTER_PRODUCTS: 1, PRODUCT_VARIANTS: 1, VARIANT_ATTRIBUTES: 1, VARIANT_BARCODES: 1, UNIT_CONVERSIONS: 1, EXTERNAL_SKU_MAPPINGS: 1, BUNDLE_MASTERS: 1, BUNDLE_COMPONENTS: 1 };
+DATA_TABLES_.CATALOG_REVIEWS = 1;
 
 function dataVersion_() {
   const c = CacheService.getScriptCache();
@@ -382,7 +383,7 @@ function dataVersion_() {
     c.put('data_ver', v, 21600);
   }
   // Generasi cache setelah pembaruan master dan katalog eksternal secara atomik.
-  return 'dv6:' + v;
+  return 'dv7:' + v;
 }
 
 function bumpDataVersion_() {

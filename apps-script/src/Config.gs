@@ -32,6 +32,7 @@ const DB_SPREADSHEET_ID = '11f_luP2oWDJHklnG4BjxWTjXXRA57XuO-un6tuAJbm4'; // fil
  *   CHANNEL_SKU_MAPPING = EXTERNAL_SKU_MAPPINGS (juga menyimpan Legacy SKU, System = "legacy")
  */
 const SCHEMA = {
+  CATALOG_REVIEWS: ['ReviewID', 'Source', 'SourceProductID', 'SourceName', 'SourceBrand', 'SourceGTIN', 'SourceURL', 'SourceImageURL', 'Status', 'Confidence', 'TargetVariantID', 'Reason', 'PreviousReason', 'CandidatesJson', 'AnalyzedAt', 'ReviewedBy', 'ReviewedAt', 'ReviewNote', 'Version'],
   SHOPEE_BATCHES: ['BatchID', 'FileName', 'StoreAccount', 'FileID', 'ManifestID', 'TotalRows', 'ImportedRows', 'Status', 'CreatedBy', 'CreatedAt'],
   // ---- sistem
   Settings: ['key', 'value', 'updated_by', 'updated_at'],
@@ -99,6 +100,7 @@ const LEGACY_TABS = ['Brands', 'Categories', 'Products', 'Variants', 'SKUs', 'Co
 const NUMBER_COLS = { LengthCm: 1, WidthCm: 1, HeightCm: 1, GrossWeightGrams: 1, ProductNo: 1, ConversionFactor: 1, BaseUnitEquivalent: 1, SortOrder: 1, Version: 1, Part: 1, failed_logins: 1, TotalRows: 1, CreatedRows: 1, SkippedRows: 1, ErrorRows: 1, ShelfLifeMonths: 1, OldFactor: 1, NewFactor: 1, OldEquivalent: 1, NewEquivalent: 1, Quantity: 1, PickQuantity: 1, MinimumOrderQuantity: 1, RowNumber: 1 };
 const BOOL_COLS = { HasVariants: 1, IsDefault: 1, IsBaseUnit: 1, IsTradeItem: 1, VerifiedOfficial: 1, IsActive: 1, is_active: 1, BatchTracking: 1, ExpiryTracking: 1, Selectable: 1, SpecMismatch: 1 };
 const JSON_COLS = { VariantAttributes: 1, BeforeJson: 1, AfterJson: 1, MetaJson: 1, ReportJson: 1, ResultJson: 1 };
+JSON_COLS.CandidatesJson = 1;
 Object.assign(NUMBER_COLS, { Price: 1, Stock: 1, SaleQuantity: 1, SourceRow: 1 });
 JSON_COLS.ExpectedComponents = 1;
 

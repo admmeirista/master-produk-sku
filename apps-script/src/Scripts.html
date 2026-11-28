@@ -539,20 +539,20 @@ var NAV = [
   ['ADMINISTRASI', [['users', 'Pengguna & Hak Akses', 'users', 'user.manage'], ['settings', 'Pengaturan', 'sliders'], ['audit', 'Audit Log', 'activity', 'audit.read']]]
 ];
 /** Halaman yang tidak punya menu sendiri → menu induknya (untuk menu aktif & breadcrumb). */
-var NAV_PARENT = { register: 'products', product: 'products', brands: 'products', categories: 'products', barcodes: 'products', quality: 'products', photos: 'products', photoShoot: 'photoList', bundle: 'bundles' };
+var NAV_PARENT = { catalogReview: 'products', register: 'products', product: 'products', brands: 'products', categories: 'products', barcodes: 'products', quality: 'products', photos: 'products', photoShoot: 'photoList', bundle: 'bundles' };
 var MP = ['KATALOG', 'Produk'];
 /** Tab di dalam Master Produk (pindah tab = ganti halaman, bukan tambah riwayat). */
 /** Halaman utama HP: navigasi bawah tampil, tanpa tombol kembali. */
 var TOP_PAGES = ['dashboard', 'products', 'scan', 'activity', 'account'];
-var MTAB_GROUP = ['products', 'brands', 'categories', 'photos', 'quality', 'barcodes'];
-var M_TITLE = { dashboard: 'Dashboard', scan: 'Scan Barcode', activity: 'Aktivitas', account: 'Menu', profile: 'Profil', register: 'Tambah produk', product: 'Detail Produk', brands: 'Brand', categories: 'Kategori', barcodes: 'Barcode', quality: 'Kualitas Data', photos: 'Foto Produk', bundle: 'Paket Penjualan' };
+var MTAB_GROUP = ['catalogReview', 'products', 'brands', 'categories', 'photos', 'quality', 'barcodes'];
+var M_TITLE = { catalogReview: 'Pemeriksaan katalog', dashboard: 'Dashboard', scan: 'Scan Barcode', activity: 'Aktivitas', account: 'Menu', profile: 'Profil', register: 'Tambah produk', product: 'Detail Produk', brands: 'Brand', categories: 'Kategori', barcodes: 'Barcode', quality: 'Kualitas Data', photos: 'Foto Produk', bundle: 'Paket Penjualan' };
 /** Judul halaman di bilah atas HP. */
 function pageTitle(p) {
   if (M_TITLE[p]) return M_TITLE[p];
   for (var i = 0; i < NAV.length; i++) for (var j = 0; j < NAV[i][1].length; j++) if (NAV[i][1][j][0] === p) return NAV[i][1][j][1];
   return '';
 }
-var CRUMB_EXTRA = { scan: ['MANAJEMEN PRODUK', 'Scan Barcode'], activity: ['AKUN', 'Aktivitas'], account: ['AKUN', 'Akun'], register: MP, product: MP, brands: MP, categories: MP, barcodes: MP, quality: MP, photos: MP, profile: ['AKUN', 'Profil'], bundle: ['KATALOG', 'Paket Penjualan'] };
+var CRUMB_EXTRA = { catalogReview: MP, scan: ['MANAJEMEN PRODUK', 'Scan Barcode'], activity: ['AKUN', 'Aktivitas'], account: ['AKUN', 'Akun'], register: MP, product: MP, brands: MP, categories: MP, barcodes: MP, quality: MP, photos: MP, profile: ['AKUN', 'Profil'], bundle: ['KATALOG', 'Paket Penjualan'] };
 /**
  * Filter di HP (pola FMS): kolom cari tetap tampil, filter lain dilipat di balik tombol "Filter" (jumlah filter aktif),
  * dengan Reset & Terapkan. Di desktop tidak berubah. Dipasang otomatis untuk setiap .filters di halaman.
@@ -594,7 +594,7 @@ function enhanceFilters(root) {
 /** Tab di dalam Master Produk. */
 function masterTabs(main, cur) {
   var t = [['products', 'Produk', 'package'], ['brands', 'Brand', 'tag'], ['categories', 'Kategori', 'layers']];
-  var tools = [can('photo.manage') ? ['photos', 'Foto', 'camera'] : null, ['quality', 'Kualitas data', 'shield'], ['barcodes', 'Barcode', 'barcode']].filter(Boolean);
+  var tools = [['catalogReview', 'Periksa katalog', 'list'], can('photo.manage') ? ['photos', 'Foto', 'camera'] : null, ['quality', 'Kualitas data', 'shield'], ['barcodes', 'Barcode', 'barcode']].filter(Boolean);
   var html = '<div class="mtabs"><div class="mt-main">' + t.map(function (x) { return '<button type="button" class="' + (x[0] === cur ? 'on' : '') + '" data-mt="' + x[0] + '">' + icon(x[2]) + x[1] + '</button>'; }).join('') + '</div>' +
     '<div class="mt-tools">' + tools.map(function (x) { return '<button type="button" class="' + (x[0] === cur ? 'on' : '') + '" data-mt="' + x[0] + '">' + icon(x[2]) + x[1] + '</button>'; }).join('') + '</div></div>';
   var ph = $('.ph', main);
@@ -745,6 +745,7 @@ var App = {
     window.scrollTo(0, 0);
     try { Pages[page](main, arg); } catch (e) { main.innerHTML = errBox('Halaman gagal dimuat: ' + e.message); console.error(e); }
     enhanceFilters(main);
+    TableLayout.observe(main);
   },
   /** Riwayat halaman untuk tombol kembali (HP). Pindah tab di Master Produk tidak menambah riwayat. */
   stack: [],
@@ -791,6 +792,11 @@ function lifecyclePrompt(label, from) {
   });
 }
 /** Header halaman gaya FMS. */
+var TableLayout={observer:null,observe:function(main){
+  if(this.observer)this.observer.disconnect();
+  var sync=function(){var top=document.querySelector('.mtop'),height=top?top.getBoundingClientRect().height:0;main.style.setProperty('--table-page-top',height+'px');};
+  sync();if(typeof ResizeObserver!=='undefined'){this.observer=new ResizeObserver(sync);this.observer.observe(main);var top=document.querySelector('.mtop');if(top)this.observer.observe(top);}
+}};
 function pageHead(eyebrow, title, actions, sub) {
   var c = crumb(App.page);
   var bc = c ? '<nav class="crumbs" aria-label="Breadcrumb"><a data-crumb="dashboard">Beranda</a><span>›</span><span>' + esc(c[0].charAt(0) + c[0].slice(1).toLowerCase()) + '</span>' + (c[1] !== title ? '<span>›</span><a data-crumb="' + esc(App.page === 'product' ? 'products' : App.page) + '">' + esc(c[1]) + '</a>' : '') + '<span>›</span><b>' + esc(title) + '</b></nav>' : '<div class="eyebrow">' + esc(eyebrow) + '</div>';
