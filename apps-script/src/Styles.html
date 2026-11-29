@@ -1892,4 +1892,38 @@ body[data-page=bundles] #main>.dtabs a{margin-bottom:0}
 /* Area gulir daftar Produk; judul halaman dan pager berada di luar tabel. */
 body[data-page=products] #pl>.product-table{max-height:70vh;max-height:70dvh;overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable}
 #main .product-table>table.prod-t>thead>tr>th{position:sticky;top:0;z-index:8}
+/* Ruang kerja: navigasi dan filter tetap; hanya area data yang bergulir. */
+body:has(.workspace-main){overflow:hidden}
+.adm:has(.workspace-main){height:100dvh;min-height:0;overflow:hidden}
+#main.workspace-main{height:100dvh;min-height:0;display:flex;flex-direction:column;overflow:hidden;padding:20px 26px 14px;max-width:none;gap:0}
+#main.workspace-main>.ph{position:relative;top:auto;flex:none;z-index:15;padding:0 0 12px;margin:0 0 12px;border-bottom:1px solid var(--line);box-shadow:none;align-items:center}
+.workspace-main .ph h2{font-size:24px;margin:4px 0 0}.workspace-main .ph .muted{font-size:12px;line-height:1.5;max-width:900px}
+.workspace-main>.mtabs,.workspace-main>.filters,.workspace-main>.toolbar,.workspace-main>#crStats,.workspace-main>.shopee-workbar{flex:none}
+.workspace-main>.mtabs{margin:0 0 12px;min-height:42px}.workspace-main .mt-tools{flex-wrap:wrap;gap:5px}
+.workspace-main .workspace-body{flex:1;min-height:0;min-width:0;overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable;padding:0 2px 2px}
+.workspace-main.workspace-list>.workspace-body{display:flex;flex-direction:column;overflow:hidden;scrollbar-gutter:auto}
+.workspace-list .workspace-body>#pl,.workspace-list .workspace-body>#ml,.workspace-list .workspace-body>#bl,.workspace-list .workspace-body>#ul,.workspace-list .workspace-body>#al,.workspace-list .workspace-body>#crList,.workspace-list .workspace-body>#slRows,.workspace-list .workspace-body>#conversion-body,body[data-page=bundles] .workspace-body>#bb{display:flex;flex-direction:column;flex:1;min-height:0;min-width:0;overflow:hidden}
+body[data-page=bundles] #bl,body[data-page=packaging] #pt{display:flex;flex-direction:column;flex:1;min-height:0;overflow:hidden}
+.workspace-list .filters,.workspace-list .toolbar,.workspace-list .pager{flex:none}
+#main.workspace-list .tablewrap,#main.workspace-list .tbl-x{flex:1;min-height:0;max-height:none;height:auto;overflow:auto;scrollbar-gutter:stable;overscroll-behavior:contain;border-radius:12px}
+#main.workspace-main table.t>thead>tr>th{position:sticky;top:0;z-index:8;background:#f2ece3;color:var(--fg);box-shadow:0 1px 0 var(--line);font-size:11px;font-weight:650;text-transform:none;letter-spacing:0}
+.workspace-main .pager{margin:0;padding:10px 2px 0;gap:8px;min-height:44px;font-size:12px}.workspace-main .pager>span{margin-right:auto;color:var(--muted)}
+.workspace-main .tablewrap:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
+.workspace-main table.t tbody tr[hidden]{display:none!important}
+.workspace-main table.t td{font-size:12px;padding-top:12px;padding-bottom:12px;vertical-align:top}
+.workspace-main .package-table table.t td{padding:12px}.workspace-main .pkg-components{gap:8px}.workspace-main .pkg-parent{margin-top:6px}.workspace-main .pkg-barcode{margin-top:7px}
+body[data-page=dashboard] .workspace-body{display:flex;flex-direction:column;overflow:hidden}body[data-page=dashboard] #db-body{flex:1;min-height:0;display:flex;flex-direction:column}body[data-page=dashboard] .kpi4{flex:none;gap:12px;margin-bottom:12px}body[data-page=dashboard] .kpi{padding:16px 18px}body[data-page=dashboard] .kpi .v{font-size:29px;margin:8px 0 4px}body[data-page=dashboard] .dtabs-h,body[data-page=dashboard] .dgloss{flex:none}body[data-page=dashboard] .dtab-body{height:auto!important;flex:1;min-height:0;overflow:hidden}body[data-page=dashboard] .dpane{max-height:100%;overflow:auto;overscroll-behavior:contain}body[data-page=dashboard] .dpane[hidden]{display:none!important}body[data-page=dashboard] .panel{min-height:0}body[data-page=dashboard] .panel .pbody{overflow:auto;min-height:0}body[data-page=dashboard] .dgloss{font-size:10px;margin:10px 0 0}
+body[data-page=mapping] .workspace-body>#slRows>.tablewrap{height:auto;flex:1;min-height:0;overflow:auto}
+.mt-tools-menu{position:relative;margin-left:auto;flex:none}.mt-tools-menu>summary{display:none}.master-add{flex:none;margin:0 0 10px}.master-add>summary{width:max-content;list-style:none}.master-add>summary::-webkit-details-marker{display:none}.master-add[open]>summary{margin-bottom:8px}.master-add .card{margin-bottom:0}.workspace-main .workspace-body>.info-box{flex:none}
+body[data-page=packaging] #pt small{display:block;font-size:10px;margin-top:3px}
+.workspace-main .catalog-stats{margin:0 0 12px}.workspace-main .catalog-stat{padding:10px 13px}.workspace-main .catalog-stat b{font-size:24px}
+@media(max-width:1180px) and (min-width:901px){.workspace-main .ph .muted{max-width:650px}.workspace-main>.mtabs{flex-wrap:wrap}.workspace-main .mt-main,.workspace-main .mt-tools{width:auto}.workspace-main .mtabs button{font-size:11px;padding:8px}}
+@media(max-width:900px){
+ #main.workspace-main{height:calc(100dvh - var(--workspace-top,58px) - var(--workspace-bottom,0px));padding:12px 12px 10px}
+ .workspace-main>.ph .crumbs{display:none}.workspace-main .mt-tools-menu{margin-left:0;align-self:flex-start}.workspace-main .mt-tools-menu>summary{display:flex;min-height:32px;font-size:11px;padding:6px 10px;list-style:none}.workspace-main .mt-tools-menu>summary::-webkit-details-marker{display:none}.workspace-main .mt-tools-menu[open]>.mt-tools{position:absolute;left:0;top:calc(100% + 5px);z-index:40;width:min(360px,calc(100vw - 32px));display:grid;grid-template-columns:1fr 1fr;padding:9px;background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow)}.workspace-main .mt-tools-menu .mt-tools button{justify-content:flex-start}.workspace-main .mt-main{width:100%;justify-content:space-between}.workspace-main .mt-main button{flex:1;white-space:nowrap}
+ .workspace-main>.ph{margin-bottom:9px!important;padding-bottom:10px!important}.workspace-main .ph h2{font-size:19px}.workspace-main .ph .act{gap:6px}.workspace-main .ph .muted{font-size:11px}.workspace-main>.mtabs{display:flex;flex-direction:column;gap:7px;margin-bottom:9px;overflow:visible;flex-shrink:0}.workspace-main .mt-main,.workspace-main .mt-tools{display:flex;flex-wrap:wrap;gap:4px}.workspace-main .mtabs button{padding:7px 9px;font-size:11px;min-height:34px}.workspace-main .filters,.workspace-main .toolbar{margin-bottom:9px}.workspace-main .pager{font-size:10px;padding-top:7px}.workspace-main .pager .btn{min-height:36px}
+ .workspace-main>.workspace-body{padding:0}.workspace-main .workspace-body .tablewrap{max-height:none}.workspace-list .pcards{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable}
+ body[data-page=dashboard] .workspace-body{overflow:auto}body[data-page=dashboard] #db-body{display:block}body[data-page=dashboard] .dtab-body{overflow:visible}body[data-page=dashboard] .dpane{overflow:visible}body[data-page=dashboard] .kpi{padding:12px}body[data-page=dashboard] .kpi .v{font-size:24px}
+ body[data-page=mapping] #main.workspace-main .shopee-workbar{max-height:36dvh;overflow:auto}body[data-page=mapping] .workspace-body>#slRows>.tablewrap{overflow:auto!important}
+}
 </style>

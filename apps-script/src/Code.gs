@@ -70,6 +70,7 @@ const ROUTES = {
   'category.import': { perm: 'master.write', write: true, fn: (u, p) => masterImport_(u, 'category', p) },
 
   'product.list': { perm: 'product.read', fn: (u, p) => productListCached_(p) },
+  'conversion.list': { perm: 'product.read', fn: (u, p) => conversionList_(p) },
   'product.search': { perm: 'product.read', fn: (u, p) => productSearch_(p.q) },
   'product.get': { perm: 'product.read', fn: (u, p) => productDetailCached_(p.id) },
   'product.check': { perm: 'product.read', fn: (u, p) => productCheck_(p) },

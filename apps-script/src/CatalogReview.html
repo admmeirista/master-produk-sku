@@ -8,7 +8,7 @@ Pages.catalogAudit=function(main){
 function catalogReviewBadge(status){return '<span class="badge '+(status==='REVIEW'?'b-PENDING':status==='NO_PHOTO'?'b-NONE':status==='IGNORED'?'b-INACTIVE':'b-ACTIVE')+'">'+esc(CatalogReviewLabels[status]||status)+'</span>';}
 function catalogSourceLink(url){return /^https:\/\/coseara\.id\//.test(url||'')?'<a href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">Lihat di Coseara ↗</a>':'';}
 Pages.catalogReview=function(main,arg){
- var active=true,seq=0,activationChecked=false,f=ListViewState.restore('catalog-review',{search:'',status:'REVIEW',page:1},arg);
+ var active=true,seq=0,activationChecked=false,f=ListViewState.restore('catalog-review',{search:'',status:'REVIEW',page:1,pageSize:50},arg);f.pageSize=50;
  main.innerHTML=pageHead('Katalog','Pemeriksaan katalog','<button class="btn" id="crRefresh">'+icon('refresh')+'Perbarui</button>','Hasil pencocokan Coseara dengan master. SKU yang cocok langsung aktif di master. Pasangan yang belum jelas tetap perlu diperiksa.')+'<div id="crStats" class="catalog-stats"></div><div class="filters"><div class="search">'+icon('search')+'<input id="crSearch" class="in" placeholder="Cari produk, brand, GTIN, atau SKU…"></div><select id="crStatus" class="in">'+['REVIEW','MATCHED','NO_PHOTO','CONFIRMED','IGNORED',''].map(function(s){return '<option value="'+s+'">'+esc(CatalogReviewLabels[s]||'Semua hasil')+'</option>';}).join('')+'</select></div><div id="crList"></div>';
  masterTabs(main,'catalogReview');$('#crSearch',main).value=f.search;$('#crStatus',main).value=f.status;
  App.onLeave=function(){ListViewState.capture('catalog-review',f,$('#crSearch',main));active=false;};

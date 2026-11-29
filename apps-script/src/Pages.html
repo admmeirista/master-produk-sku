@@ -67,7 +67,7 @@ function pickProduct(title) {
 /* ───────── Dashboard ───────── */
 /* Istilah: SKU Parent = produk induk (mis. "Viva Milk Cleanser"); SKU Produk = varian yang dijual (mis. "… Lemon 100 ml"). */
 Pages.dashboard = function (main) {
-  main.innerHTML = pageHead('', 'Dashboard', can('product.write') ? '<button class="btn pri hide-m" data-go="register">' + icon('plus') + 'Tambah produk</button>' : '') + '<div id="db-body">' + loadingBox() + '</div>';
+  main.innerHTML = pageHead('', 'Ringkasan', can('product.write') ? '<button class="btn pri hide-m" data-go="register">' + icon('plus') + 'Tambah produk</button>' : '') + '<div id="db-body">' + loadingBox() + '</div>';
   $$('[data-go]', main).forEach(function (b) { b.onclick = function () { App.go(b.getAttribute('data-go')); }; });
   // tampil seketika dari data terakhir di perangkat, lalu diperbarui di belakang layar
   var last = null;
@@ -129,7 +129,7 @@ Pages.dashboard = function (main) {
         kpi('package', 'SKU Parent aktif', fmtNum(c.products), fmtNum(c.brands) + ' brand · ' + fmtNum(c.categories) + ' kategori' + (c.drafts ? ' · ' + fmtNum(c.drafts) + ' draft' : ''), 'dark', 'products') +
         kpi('layers', 'SKU Produk aktif', fmtNum(n), 'Rata-rata ' + avg + ' SKU Produk per SKU Parent', '', 'products') +
         kpi('barcode', 'SKU Produk ber-barcode', barcodePct + '%', fmtNum(c.withGtin) + ' GTIN · ' + fmtNum(c.withInternal) + ' internal · <b class="' + (c.withoutBarcode ? 'tx-err' : '') + '">' + fmtNum(c.withoutBarcode) + ' belum</b>', '', 'quality', '<div class="bar2"><i style="width:' + barcodePct + '%"></i></div>') +
-        kpi('boxes', 'Paket jual aktif', fmtNum(c.bundles), 'Paket produk sama, kombinasi & pilih sendiri', '', 'bundles') +
+        kpi('boxes', 'Paket jual aktif', fmtNum(c.bundles), 'Paket produk sama (MP) dan kombinasi (BD)', '', 'bundles') +
       '</div>' +
       '<div class="dtabs-h" role="tablist">' + TABS.map(function (t) { return '<button type="button" role="tab" data-dt="' + t[0] + '" aria-selected="' + (t[0] === tabNow) + '"' + (t[0] === tabNow ? ' class="on"' : '') + '>' + icon(t[2]) + t[1] + '</button>'; }).join('') + '</div>' +
       '<div class="dtab-body" id="dtb">' +
@@ -186,7 +186,8 @@ Pages.dashboard = function (main) {
 Pages.products = function (main, arg) {
   arg = arg || {};
   var autoOpen = false, listActive=true;
-  var f = ListViewState.restore('products',{ search: '', brandId: '', categoryId: '', status: 'ACTIVE', completeness: '', page: 1, sort: 'updatedAt', dir: 'desc', brandName:'',categoryName:'' });
+  var f = ListViewState.restore('products',{ search: '', brandId: '', categoryId: '', status: 'ACTIVE', completeness: '', page: 1, pageSize:50, sort: 'updatedAt', dir: 'desc', brandName:'',categoryName:'' });
+  f.pageSize=50;
   main.innerHTML = pageHead('Katalog', 'Produk', (can('export.run') ? '<button class="btn" id="ex">' + icon('download') + 'Ekspor</button>' : '') + (can('product.write') ? '<button class="btn pri" id="np">' + icon('plus') + 'Tambah produk</button>' : '')) +
     '<div class="filters"><div class="search has-cam">' + icon('search') + '<input class="in" id="fq" placeholder="Cari / scan GTIN, Kode SKU, Kode Produk, nama…" spellcheck="false">' + camBtn('Scan barcode pakai kamera HP') + '</div><div id="fb" style="width:190px"></div><div id="fc" style="width:190px"></div>' +
     '<select class="in" id="fs"><option value="ACTIVE">Aktif</option><option value="DRAFT">Draft</option><option value="INACTIVE">Nonaktif</option><option value="DISCONTINUED">Discontinued</option><option value="ARCHIVED">Diarsipkan</option><option value="all">Semua status</option></select>' +
@@ -675,18 +676,19 @@ function deleteProduct(p, after) {
 Pages.brands = function (main) { masterPage(main, 'brand'); };
 Pages.categories = function (main) { masterPage(main, 'category'); };
 function masterPage(main, kind) {
-  var L = kind === 'brand' ? { t: 'Master Produk', one: 'brand' } : { t: 'Master Produk', one: 'kategori' };
+  var L = kind === 'brand' ? { t: 'Brand', one: 'brand' } : { t: 'Kategori', one: 'kategori' };
   var cat = kind === 'category';
   var w = can('master.write'), wAdd = w && !cat;
-  var f = { q: '', status: 'ACTIVE', src: 'SHOPEE' };
+  var f = ListViewState.restore('master-'+kind,{ q: '', status: 'ACTIVE', src: 'SHOPEE' });
   if (cat) main.innerHTML = pageHead('Master data', L.t, '') +
     '<div class="info-box" style="margin-bottom:14px">' + icon('layers') + '<span>Kategori bertingkat sesuai standar marketplace (Perawatan &amp; Kecantikan). Saat registrasi cukup ketik nama kategorinya, mis. <i>toner</i> atau <i>lipstik</i>; yang dipilih selalu kategori paling akhir.</span></div>' +
     '<div class="toolbar"><div class="search">' + icon('search') + '<input class="in" id="q" placeholder="Cari kategori atau kelompok…"></div><div class="seg" id="sg"><button data-s="ACTIVE" class="on">Aktif</button><button data-s="INACTIVE">Nonaktif</button><button data-s="">Semua</button></div>' + '<span class="muted right" id="cnt"></span></div><div id="bb"></div><div id="ml">' + loadingBox() + '</div>';
   else main.innerHTML = pageHead('Master data', L.t, w ? '<button class="btn" id="upx">' + icon('upload') + 'Upload Excel</button><button class="btn" id="bulk">' + icon('list') + 'Tambah banyak</button>' : '') +
-    (w ? '<div class="card" style="margin-bottom:16px"><div class="add-card"><div><label class="f" style="margin-top:0">Nama ' + (kind === 'brand' ? 'Brand' : 'Kategori') + ' <span class="req">*</span></label><input class="in w100" id="nm" placeholder="Ketik nama ' + L.one + ', lalu Enter" maxlength="60" autocomplete="off"></div>' +
-      '<button class="btn pri" id="sv" style="height:40px">' + icon('plus') + 'Simpan</button></div><div id="pw"></div></div>' : '') +
+    (w ? '<details class="master-add"><summary class="btn">' + icon('plus') + 'Tambah ' + L.one + '</summary><div class="card"><div class="add-card"><div><label class="f" style="margin-top:0">Nama ' + (kind === 'brand' ? 'Brand' : 'Kategori') + ' <span class="req">*</span></label><input class="in w100" id="nm" placeholder="Ketik nama ' + L.one + ', lalu Enter" maxlength="60" autocomplete="off"></div>' +
+      '<button class="btn pri" id="sv" style="height:40px">' + icon('plus') + 'Simpan</button></div><div id="pw"></div></div></details>' : '') +
     '<div class="toolbar"><div class="search">' + icon('search') + '<input class="in" id="q" placeholder="Cari nama…"></div><div class="seg" id="sg"><button data-s="ACTIVE" class="on">Aktif</button><button data-s="INACTIVE">Nonaktif</button><button data-s="">Semua</button></div>' + (w ? '<label class="chk-all"><input type="checkbox" id="ca"> Pilih semua</label>' : '') + '<span class="muted right" id="cnt"></span></div><div id="bb"></div><div id="ml">' + loadingBox() + '</div>';
   masterTabs(main, cat ? 'categories' : 'brands');
+  $('#q',main).value=f.q;$$('#sg button',main).forEach(function(b){b.classList.toggle('on',b.getAttribute('data-s')===f.status);});App.onLeave=function(){f.q=$('#q',main).value;ListViewState.save('master-'+kind,f);};
   var rows = [], cur = [], sel = {};
   var selIds = function () { return Object.keys(sel).filter(function (id) { return rows.some(function (r) { return r.id === id; }); }); };
   var bar = function () {

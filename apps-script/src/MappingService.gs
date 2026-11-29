@@ -301,6 +301,12 @@ function exportConversions_() {
   };
 }
 
+/** Daftar kemasan untuk halaman Produk; dibaca 50 baris per halaman, tanpa hak ekspor. */
+function conversionList_(f) {
+  f=f||{};const q=cleanText(f.search).toLowerCase(),rows=exportConversions_().rows.filter(r=>r[10]!=='Satuan dasar'&&(!q||r.join(' ').toLowerCase().indexOf(q)>=0));
+  const page=Math.min(Math.max(1,Number(f.page)||1),Math.max(1,Math.ceil(rows.length/50)));return paginate_(rows,page,50);
+}
+
 function exportBundles_() {
   const rows = [];
   db_('BUNDLE_MASTERS')
