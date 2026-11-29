@@ -1,4 +1,20 @@
 /** Pemeriksaan katalog eksternal: menautkan dan mengaktifkan SKU yang cocok, tanpa mengalokasikan kode baru. */
+/** Ringkasan pemeriksaan murni baca. Tidak memanggil aktivasi atau mengubah status apa pun. */
+function catalogReviewAudit_() {
+  const variants=db_('PRODUCT_VARIANTS'),products=db_('MASTER_PRODUCTS'),context={variants,products,brands:db_('MASTER_BRANDS')},counts={REVIEW:0,MATCHED:0,NO_PHOTO:0,CONFIRMED:0,IGNORED:0},seen={},activeIds={},matched={entries:0,skuCount:0,active:0,draft:0,unavailable:0,unresolvedEntries:0},issues=[];
+  db_('CATALOG_REVIEWS').rows().forEach(r=>{
+    const status=r.ReviewKind==='GROUPING'&&r.Status!=='IGNORED'?'REVIEW':r.Status;counts[status]=(counts[status]||0)+1;
+    if(status!=='MATCHED')return;matched.entries++;
+    const t=r.TargetVariantID&&catalogReviewTarget_(r.TargetVariantID,context);
+    if(!t||catalogIdentityConflicts_(r.SourceName,t.name,t.attributes).length){matched.unresolvedEntries++;issues.push({name:r.SourceName,sku:t?t.sku:'',reason:'Pasangan SKU perlu diperiksa kembali'});return;}
+    if(seen[t.id])return;seen[t.id]=true;matched.skuCount++;
+    if(t.status==='ACTIVE'&&t.parentStatus==='ACTIVE'){matched.active++;activeIds[t.id]=true;}
+    else if(t.usable&&(t.status==='DRAFT'||t.parentStatus==='DRAFT')){matched.draft++;issues.push({name:r.SourceName,sku:t.sku,reason:'SKU '+t.status+' / parent '+t.parentStatus});}
+    else {matched.unavailable++;issues.push({name:r.SourceName,sku:t.sku,reason:'SKU '+t.status+' / parent '+t.parentStatus});}
+  });
+  const activated={};db_('PRODUCT_LIFECYCLE_HISTORY').rows().forEach(h=>{if(h.EntityType==='variant'&&h.FromStatus==='DRAFT'&&h.ToStatus==='ACTIVE'&&activeIds[h.EntityID]&&String(h.Reason||'').indexOf('Kecocokan katalog disetujui')===0)activated[h.EntityID]=true;});
+  return {checkedAt:now_(),dataVersion:dataVersion_(),counts,matched,activatedByCatalog:Object.keys(activated).length,issues,masterActive:variants.rows().filter(v=>v.Status==='ACTIVE'&&(products.byId(v.ProductID)||{}).Status==='ACTIVE').length};
+}
 function catalogReviewActivateTarget_(user, id) {
   const V=db_('PRODUCT_VARIANTS'),P=db_('MASTER_PRODUCTS'),v=V.byId(id),p=v&&P.byId(v.ProductID);
   if(!v||!p||['ACTIVE','DRAFT'].indexOf(v.Status)<0||['ACTIVE','DRAFT'].indexOf(p.Status)<0)throw new AppError('SKU atau parent tidak tersedia untuk diaktifkan.');

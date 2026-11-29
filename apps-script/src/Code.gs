@@ -38,6 +38,7 @@ function include(name) {
 /** perm: hak minimal; write: dijalankan di dalam lock + staging + jurnal (atomik). */
 const ROUTES = {
   'catalogReview.list': { perm: 'product.read', fn: (u,p) => catalogReviewList_(p) },
+  'catalogReview.audit': { perm: 'product.read', fn: () => catalogReviewAudit_() },
   'catalogReview.get': { perm: 'product.read', fn: (u,p) => catalogReviewGet_(p.id) },
   'catalogReview.search': { perm: 'product.read', fn: (u,p) => catalogReviewSearch_(p.q) },
   'catalogReview.resolve': { perm: 'product.write', write: true, fn: (u,p) => catalogReviewResolve_(u,p) },
