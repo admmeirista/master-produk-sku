@@ -19,7 +19,7 @@ test('pindah menu sebelum debounce menyimpan teks terbaru dan mengembalikan hala
 });
 function listPage(name){
  const {c}=session(),nodes={},requests=[];
- Object.assign(c,{Pages:{},window:{},can:()=>false,icon:()=>'',esc:String,pageHead:()=>'',masterTabs:()=>{},camBtn:()=>'',isPhone:()=>false,loadingBox:()=>'',errBox:String,enhanceFilters:()=>{},refCombo:()=>{},debounce:fn=>fn,$:s=>nodes[s]||=( {value:'',innerHTML:'',isConnected:true,classList:{toggle(){}}} ),$$:()=>[],ProductCache:{get:()=>null},FastReadCache:{generation:0},fastRead:(action,f)=>{requests.push({action,filters:{...f}});return Promise.resolve();}});
+ Object.assign(c,{Pages:{},window:{},can:()=>false,icon:()=>'',esc:String,pageHead:()=>'',masterTabs:()=>{},camBtn:()=>'',isPhone:()=>false,loadingBox:()=>'',errBox:String,enhanceFilters:()=>{},refCombo:()=>{},debounce:fn=>fn,$:s=>nodes[s]||=( {value:'',innerHTML:'',isConnected:true,setAttribute(){},classList:{toggle(){}}} ),$$:()=>[],ProductCache:{get:()=>null},FastReadCache:{generation:0},fastRead:(action,f)=>{requests.push({action,filters:{...f}});return Promise.resolve();}});
  let text=source(name==='products'?'Pages':'Ops');
  if(name==='products')text=text.slice(text.indexOf('Pages.products ='),text.indexOf('/** Laci detail'));
  vm.runInNewContext(text,c);return {c,nodes,requests};
@@ -33,7 +33,7 @@ for(const page of ['products','bundles'])test(page+': pencarian/filter pulih set
  nodes[q].value='MP000033';c.App.onLeave();c.Pages[page]({isConnected:true},{});assert.equal(requests.at(-1).filters.search,'MP000033');
 });
 test('Shopee: hasil pencarian dan status tetap terfilter setelah pindah menu',async()=>{
- const {c}=session(),nodes={},node=s=>nodes[s]||=({value:'',innerHTML:'',isConnected:true,classList:{toggle(){}}}),rows=[{id:'v',name:'Viva Air Mawar',status:'approved',target:{sku:'MP000033',active:true}},{id:'p',name:'Pixy',status:'approved',target:{sku:'MP000208',active:true}}];
+ const {c}=session(),nodes={},node=s=>nodes[s]||=({value:'',innerHTML:'',isConnected:true,setAttribute(){},classList:{toggle(){}}}),rows=[{id:'v',name:'Viva Air Mawar',status:'approved',target:{sku:'MP000033',active:true}},{id:'p',name:'Pixy',status:'approved',target:{sku:'MP000208',active:true}}];
  Object.assign(c,{Pages:{},Store:{get:()=>null,set(){}},can:()=>true,fmtNum:String,esc:v=>String(v||''),icon:()=>'',pageHead:()=>'',loadingBox:()=>'',pager:()=>'',emptyBox:()=>'',errBox:String,debounce:f=>f,toast:()=>{},FastReadCache:{put(){},key:()=>''},$:s=>node(s),$$:()=>[],fastRead:(a,f,render)=>{render({rows,summary:{all:2,approved:2}});return Promise.resolve();},api:()=>Promise.resolve([])});
  for(const n of ['Shopee','ShopeeWorkflow','ShopeeSelection','ShopeeBatch','ShopeeWorkspace'])vm.runInNewContext(source(n),c);
  const flush=()=>new Promise(setImmediate);c.Pages.mapping({isConnected:true},{});await flush();

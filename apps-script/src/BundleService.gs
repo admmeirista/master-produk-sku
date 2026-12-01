@@ -22,34 +22,42 @@ function bundleAllocateSku_(type) {
   if(!Number.isSafeInteger(number)||number<1||number>999999)throw new AppError('Nomor '+prefix+' enam digit sudah penuh.');
   return padCode_(prefix,number);
 }
-function bundleListCached_(f){const key='bl3:'+dataVersion_()+':'+shopeeSignature_(f||{}),cached=cacheGetBig_(key);if(cached)return cached;const result=bundleList_(f);cachePutBig_(key,result);return result;}
+function bundleListCached_(f){const key='bli4:'+dataVersion_();let rows=cacheGetBig_(key);if(!rows){rows=bundleListRows_();cachePutBig_(key,rows);}return bundleFilterRows_(rows,f);}
+
+/** Build the joins once, rather than scan every component and barcode for every package. */
+function bundleViewContext_(){
+  const ctx={variants:indexBy_(db_('PRODUCT_VARIANTS').rows(),'VariantID'),products:indexBy_(db_('MASTER_PRODUCTS').rows(),'ProductID'),brands:indexBy_(db_('MASTER_BRANDS').rows(),'BrandID'),components:{},barcodes:{}};
+  db_('BUNDLE_COMPONENTS').rows().forEach(c=>{if(c.Status===STATUS.ACTIVE)(ctx.components[c.BundleID]||(ctx.components[c.BundleID]=[])).push(c);});
+  db_('VARIANT_BARCODES').rows().forEach(b=>{if(b.Status==='ACTIVE'&&b.BundleID&&!ctx.barcodes[b.BundleID])ctx.barcodes[b.BundleID]=b;});
+  return ctx;
+}
 
 function bundleView_(b, ctx) {
   ctx = ctx || { variants: indexBy_(db_('PRODUCT_VARIANTS').rows(), 'VariantID'), products: indexBy_(db_('MASTER_PRODUCTS').rows(), 'ProductID') };
   if(!ctx.brands)ctx.brands=indexBy_(db_('MASTER_BRANDS').rows(),'BrandID');
-  const comps = db_('BUNDLE_COMPONENTS')
-    .filter((c) => c.BundleID === b.BundleID && c.Status === STATUS.ACTIVE)
+  const comps = (ctx.components ? (ctx.components[b.BundleID]||[]).slice() : db_('BUNDLE_COMPONENTS').filter((c) => c.BundleID === b.BundleID && c.Status === STATUS.ACTIVE))
     .sort((x, y) => x.SortOrder - y.SortOrder)
     .map((c) => {
       const v = ctx.variants[c.VariantID] || {};
       const p = ctx.products[v.ProductID] || {};
       return { id: c.ComponentID, variantId: c.VariantID, productId: v.ProductID, brandId:p.BrandID||'',brandName:(ctx.brands[p.BrandID]||{}).BrandName||'', parentSku:p.ProductCode||'', sku: v.SKU, name: cleanText((p.ProductName || '') + (v.IsDefault ? '' : ' ' + (v.VariantName || ''))), quantity: c.Quantity, selectable: c.Selectable, skuStatus: v.Status === STATUS.ACTIVE && p.Status === STATUS.ACTIVE ? STATUS.ACTIVE : v.Status !== STATUS.ACTIVE ? v.Status : p.Status, baseUnit: p.BaseUnit };
     });
-  const bc = db_('VARIANT_BARCODES').find((x) => x.BundleID === b.BundleID && x.Status === 'ACTIVE');
+  const bc = ctx.barcodes ? ctx.barcodes[b.BundleID] : db_('VARIANT_BARCODES').find((x) => x.BundleID === b.BundleID && x.Status === 'ACTIVE');
   return { id: b.BundleID, sku: b.BundleSKU, type: b.BundleType, typeLabel: BUNDLE_TYPES[b.BundleType], name: b.BundleName, stockMode: b.StockMode, stockable: b.Stockable === 'STOCKABLE', pickQuantity: b.PickQuantity, status: b.Status, description: b.Description || '', version: b.Version, barcode: bc ? bc.Code : '', barcodeType: bc ? bc.BarcodeType : '', components: comps, createdAt: b.CreatedAt, updatedAt: b.UpdatedAt };
 }
 
-function bundleList_(f) {
+function bundleListRows_(){
+  const ctx=bundleViewContext_();
+  return db_('BUNDLE_MASTERS').filter(b=>b.BundleType!=='REQUEST_MIX').map(b=>bundleView_(b,ctx)).sort((a,b)=>String(b.updatedAt).localeCompare(String(a.updatedAt)));
+}
+function bundleList_(f){return bundleFilterRows_(bundleListRows_(),f);}
+function bundleFilterRows_(all,f) {
   f = f || {};
-  const ctx = { variants: indexBy_(db_('PRODUCT_VARIANTS').rows(), 'VariantID'), products: indexBy_(db_('MASTER_PRODUCTS').rows(), 'ProductID') };
   const q = String(f.search || '').toUpperCase();
-  let rows = db_('BUNDLE_MASTERS')
-    .filter((b) => b.BundleType !== 'REQUEST_MIX' && (!f.type || b.BundleType === f.type) && (f.status === 'all' || !f.status ? b.Status !== STATUS.ARCHIVED || f.status === 'all' : b.Status === f.status))
-    .map((b) => bundleView_(b, ctx));
+  let rows = all.filter(b=>(!f.type||b.type===f.type)&&(f.status==='all'||!f.status?b.status!==STATUS.ARCHIVED||f.status==='all':b.status===f.status));
   if (f.variantId) rows = rows.filter((b) => b.components.some((c) => c.variantId === f.variantId));
   if (f.productId) rows = rows.filter((b) => b.components.some((c) => c.productId === f.productId));
   if (q) rows = rows.filter((b) => [b.sku, b.name, b.barcode].concat(b.components.map((c) => c.sku + ' ' + c.name)).join(' ').toUpperCase().indexOf(q) >= 0);
-  rows.sort((a, b) => String(b.updatedAt).localeCompare(String(a.updatedAt)));
   return paginate_(rows, f.page, Math.min(Number(f.pageSize) || 50, 200));
 }
 
@@ -106,8 +114,9 @@ function bundleSave_(user, input, opts) {
   const key = masterNameKey(name);
   if (name && T.find((b) => b.NameKey === key && b.BundleID !== (existing && existing.BundleID) && b.Status !== STATUS.ARCHIVED)) err('name', 'Nama bundle sudah dipakai', 'DUPLICATE');
   if (type === 'MULTIPACK' && comps.length === 1) {
+    const byBundle={};db_('BUNDLE_COMPONENTS').rows().forEach(c=>{if(c.Status===STATUS.ACTIVE)(byBundle[c.BundleID]||(byBundle[c.BundleID]=[])).push(c);});
     const same = T.filter((b) => b.BundleType === 'MULTIPACK' && b.BundleID !== (existing && existing.BundleID) && b.Status !== STATUS.ARCHIVED).find((b) => {
-      const bc = db_('BUNDLE_COMPONENTS').filter((x) => x.BundleID === b.BundleID && x.Status === STATUS.ACTIVE);
+      const bc = byBundle[b.BundleID]||[];
       return bc.length === 1 && bc[0].VariantID === comps[0].variantId && bc[0].Quantity === comps[0].quantity;
     });
     if (same) err('components', `Multipack yang sama sudah ada: ${same.BundleSKU} ${same.BundleName}`, 'DUPLICATE');

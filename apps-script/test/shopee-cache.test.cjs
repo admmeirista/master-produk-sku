@@ -8,7 +8,7 @@ test('cache daftar Shopee dan paket melewati pembacaan katalog ulang, lalu inval
  ok(call('shopee.list',{}));catalogs=0;ok(call('shopee.list',{}));assert.equal(catalogs,0,'cache hangat tidak membaca ulang katalog');
  ok(call('shopee.import',{store:'A',rows:[{...row,price:99}]}));catalogs=0;const fresh=ok(call('shopee.list',{}));assert.equal(fresh.rows[0].price,99);assert.ok(catalogs>0,'penulisan listing mengganti versi cache');
  assert.equal(ok(call('shopee.list',{store:'B'})).total,0,'filter toko tidak berbagi hasil');
- let lists=0;const base=G.ctx.bundleList_;G.ctx.bundleList_=p=>{lists++;return base(p);};
+ let lists=0;const base=G.ctx.bundleListRows_;G.ctx.bundleListRows_=()=>{lists++;return base();};
  ok(call('bundle.list',{}));lists=0;ok(call('bundle.list',{}));assert.equal(lists,0);
  ok(call('brand.create',{name:'Perubahan master'}));ok(call('bundle.list',{}));assert.equal(lists,1);
 });
