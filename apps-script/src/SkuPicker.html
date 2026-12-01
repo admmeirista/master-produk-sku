@@ -1,7 +1,7 @@
 <script>
 var SkuPicker={
   data:null,at:0,account:'',pending:null,generation:0,
-  clear:function(){this.data=null;this.pending=null;this.at=0;this.generation++;},
+  clear:function(){this.data=null;this.pending=null;this.at=0;this.generation++;if(typeof PackagePicker!=='undefined')PackagePicker.clear();},
   load:function(){
     var key=FastReadCache.key('sku.picker',{schema:2});if(key!==this.account){this.clear();this.account=key;}
     if(this.data&&Date.now()-this.at<120000)return Promise.resolve(this.data.rows);
@@ -15,8 +15,24 @@ var SkuPicker={
     // Kode lengkap harus cocok persis. Scan barang lintas brand tetap ditemukan;
     // form akan mengikuti brand barang yang benar setelah pengguna memilihnya.
     if(this.barcodeKey(q))return rows.filter(function(r){return SkuPicker.barcodeMatches(r,q);});
-    var words=String(q||'').toLowerCase().trim().split(/\s+/).filter(Boolean);return rows.filter(function(r){if(brandId&&r.brandId!==brandId)return false;var text=[r.sku,r.displayName,r.brandName,r.barcode,r.gtin,r.internalBarcode].join(' ').toLowerCase();return words.every(function(w){return text.indexOf(w)>=0;});}).sort(function(a,b){var exact=function(r){return [r.sku,r.barcode,r.gtin,r.internalBarcode].some(function(v){return v&&String(v).toLowerCase()===String(q||'').toLowerCase().trim();})?1:0;};return exact(b)-exact(a);}).slice(0,30);
+    var words=String(q||'').toLowerCase().trim().split(/\s+/).filter(Boolean);return rows.filter(function(r){if(brandId&&r.brandId!==brandId)return false;var text=[r.sku,r.displayName,r.brandName,r.barcode,r.gtin,r.internalBarcode,r.searchText].join(' ').toLowerCase();return words.every(function(w){return text.indexOf(w)>=0;});}).sort(function(a,b){var exact=function(r){return [r.sku,r.barcode,r.gtin,r.internalBarcode].some(function(v){return v&&String(v).toLowerCase()===String(q||'').toLowerCase().trim();})?1:0;};return exact(b)-exact(a);}).slice(0,30);
   },
   search:function(q,brandId){return this.load().then(function(rows){return SkuPicker.filter(rows,q,brandId);});}
+};
+var PackagePicker={
+  data:null,at:0,account:'',pending:null,generation:0,
+  clear:function(){this.data=null;this.pending=null;this.at=0;this.generation++;},
+  load:function(){
+    var key=FastReadCache.key('sku.packagePicker',{schema:1});if(key!==this.account){this.clear();this.account=key;}
+    if(this.data&&Date.now()-this.at<120000)return Promise.resolve(this.data.rows);
+    var hit=FastReadCache.get(key);if(hit){this.data=hit;this.at=Date.now();return Promise.resolve(hit.rows);}
+    if(this.pending)return this.pending;
+    var generation=this.generation,pending=api('sku.packagePicker',{}, {silent:true,quiet:true}).then(function(d){if(generation!==PackagePicker.generation||key!==PackagePicker.account)return [];PackagePicker.data=d;PackagePicker.at=Date.now();FastReadCache.put(key,d);return d.rows;}).finally(function(){if(PackagePicker.pending===pending)PackagePicker.pending=null;});this.pending=pending;return pending;
+  },
+  search:function(q,type){return this.load().then(function(rows){return SkuPicker.filter(rows.filter(function(r){return !['multipack','bundle'].includes(type)||r.saleType===type;}),q,'');});},
+  observe:function(action,data){
+    if(/^bundle\.(save|setStatus|delete|deleteMany)$/.test(action)){this.clear();return;}
+    if(action==='shopee.review'&&this.data&&data&&data.target&&data.target.kind!=='single'){var old=this.data.rows.find(function(r){return r.sku===data.target.sku;});if(!old||old.target.signature!==data.target.signature)this.clear();}
+  }
 };
 </script>

@@ -22,6 +22,21 @@ function ui(write = false) {
   return { context, modals, calls, elements };
 }
 
+test('selecting an existing BD fills all component rows, qty and package GTIN without an extra resolution request',async()=>{
+ const {context:c,elements,modals}=ui(true),choices=[];c.PackagePicker={search:q=>Promise.resolve([])};c.combo=(host,o)=>{choices.push(o);return {set(){}};};
+ const components=[1,2,3,4].map(i=>({sku:'PRD00000'+i+'-001',quantity:i,name:'Barang '+i,gtin:'899000000000'+i})),target={sku:'BD000123',kind:'bundle',name:'Paket Lengkap Acne',active:true,parentSku:'',gtin:'8998824552893',components,signature:'bd-signature'};
+ c.shopeeOpenReview({id:'pick-bd',version:1,name:'Paket Shopee',saleType:'unclear',listingShape:{kind:'single'}},()=>{});assert.match(modals[0].html,/Pilih paket terdaftar \(MP\/BD\)/);choices[0].onChange({sku:target.sku,displayName:target.name,target});
+ assert.equal(elements['#svType'].value,'bundle');assert.equal(elements['#svTotal'].textContent,'10 barang');assert.match(elements['#svTarget'].innerHTML,/BD000123/);assert.match(elements['#svTarget'].innerHTML,/8998824552893/);assert.match(elements['#svMasterDetails'].innerHTML,/Paket Lengkap Acne/);assert.equal(elements['#svApproveNext'].disabled,false);
+ choices[0].onQuery('8998824552894');choices[0].onChange(null,{source:'scan-pending'});assert.equal(elements['#svApproveNext'].disabled,true,'a new unresolved package scan must not approve the old package');choices[0].onChange({sku:target.sku,displayName:target.name,target});assert.equal(elements['#svApproveNext'].disabled,false);
+ const jobs=c.ShopeeReviewJobs;elements['#svReview'].onclick();assert.deepEqual(JSON.parse(JSON.stringify(jobs.jobs[0].payload.draft.components)),components.map(x=>({sku:x.sku,quantity:x.quantity})));assert.equal(jobs.jobs[0].payload.draft.targetSku,target.sku);assert.equal(jobs.jobs[0].payload.draft.targetSignature,'bd-signature');
+});
+test('package choice can switch from BD to an existing MP and approval uses that exact package SKU',()=>{
+ const {context:c,elements,calls}=ui(true),choices=[];c.PackagePicker={search:q=>Promise.resolve([])};c.combo=(host,o)=>{choices.push(o);return {set(){}};};
+ const target={sku:'MP000321',kind:'multipack',name:'Paket 6 Day Cream',active:true,parentSku:'PRD000001',gtin:'',internalBarcode:'2000000000123',components:[{sku:'PRD000001-001',quantity:6,name:'Day cream'}],signature:'mp-signature'};
+ c.shopeeOpenReview({id:'pick-mp',version:1,name:'Paket Shopee',saleType:'bundle',listingShape:{kind:'single'}},()=>{});choices[0].onChange({sku:target.sku,displayName:target.name,target});assert.equal(elements['#svType'].value,'multipack');assert.equal(elements['#svTotal'].textContent,'6 barang');assert.equal(calls.length,0);assert.doesNotMatch(elements['#svTarget'].innerHTML,/2000000000123/);
+ elements['#svApproveNext'].onclick();assert.equal(calls.length,1);assert.equal(calls[0][0],'shopee.review');assert.equal(calls[0][1].sku,'MP000321');assert.equal(calls[0][1].targetSignature,'mp-signature');assert.equal(calls[0][1].quantity,6);assert.equal(calls[0][1].createPackage,undefined);
+});
+
 test('approved mappings expose revoke approval and queue the change without requiring a loaded picker or saving unfinished edits',async()=>{
  const {context:c,elements,modals}=ui(true);let resolve,request;const events=[];c.api=(action,p)=>{request={action,p};return new Promise(r=>resolve=r);};
  const row={id:'revoke',status:'approved',approvalRecorded:true,version:3,saleType:'single',name:'Paket Acne Expert',targetSku:'PRD000065-001',target:{sku:'PRD000065-001',kind:'single',active:true,components:[{sku:'PRD000065-001',quantity:1}]},expectedComponents:[{sku:'PRD000065-001',quantity:1}]};

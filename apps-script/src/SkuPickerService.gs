@@ -8,3 +8,9 @@ function skuPickerIndex_(){
   }).sort((a,b)=>String(a.brandName+' '+a.displayName).localeCompare(String(b.brandName+' '+b.displayName),'id'));
   const result={version,rows};cachePutBig_(key,result);return result;
 }
+/** Pilihan paket jual tetap terpisah dari komponen barang: MP/BD tidak boleh menjadi komponen bersarang. */
+function skuPackagePickerIndex_(){
+  const version=dataVersion_(),key='skp1:'+version,hit=cacheGetBig_(key);if(hit)return hit;
+  const catalog=shopeeCatalog_(undefined,true),rows=Object.values(catalog).filter(t=>t.active&&['multipack','bundle'].includes(t.kind)&&t.bundleType!=='REQUEST_MIX').map(t=>({sku:t.sku,kind:t.kind,saleType:t.kind,displayName:t.name,barcode:t.gtin||t.internalBarcode||'',gtin:t.gtin||'',internalBarcode:t.internalBarcode||'',searchText:t.components.map(c=>c.sku+' '+c.name).join(' '),quantity:t.components.reduce((n,c)=>n+Number(c.quantity),0),target:t})).sort((a,b)=>a.displayName.localeCompare(b.displayName,'id'));
+  const result={version,rows};cachePutBig_(key,result);return result;
+}

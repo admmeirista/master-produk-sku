@@ -1,0 +1,20 @@
+const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),{createGas}=require('./harness.cjs');
+test('package picker returns active MP and BD with the same components, own GTIN and signature as the mapping target',()=>{
+ const g=createGas(),c=g.ctx,admin=c.setup().admin,ok=r=>{assert.equal(r.ok,true,JSON.stringify(r.error));return r.data;},token=ok(c.api(null,'auth.login',{email:admin.email,password:admin.password})).token,call=(a,p)=>ok(c.api(token,a,p));
+ const brand=call('brand.create',{name:'Hanasui'}),category=call('category.list').find(r=>r.name==='Toner'),p=call('product.save',{input:{brandId:brand.id,categoryId:category.id,name:'Acne Expert',baseUnit:'PCS',hasVariants:true,variants:['Day','Night'].map(value=>({attributes:[{name:'Jenis',value}],barcode:{mode:'none'}}))}});
+ const mp=call('bundle.save',{name:'Paket 3 Acne Day',type:'MULTIPACK',components:[{variantId:p.variants[0].id,quantity:3}],barcode:{mode:'internal'}}),bd=call('bundle.save',{name:'Paket Lengkap Acne',type:'MIXED',components:p.variants.map((v,i)=>({variantId:v.id,quantity:i+1})),barcode:{mode:'gtin',code:'8998824552893'}});c.sellables_=()=>{throw Error('package picker must not build the full sellable catalogue');};
+ let index=call('sku.packagePicker');assert.equal(index.rows.length,2);for(const row of index.rows){const target=call('shopee.target',{sku:row.sku});assert.equal(row.target.signature,target.signature);assert.deepEqual(JSON.parse(JSON.stringify(row.target.components)),JSON.parse(JSON.stringify(target.components)));assert.equal(row.quantity,3);assert.ok(row.searchText.includes('Acne Expert'));}
+ const picked=index.rows.find(r=>r.sku===bd.sku);assert.equal(picked.gtin,'8998824552893');assert.equal(picked.saleType,'bundle');assert.equal(index.rows.find(r=>r.sku===mp.sku).gtin,'');assert.ok(index.rows.find(r=>r.sku===mp.sku).internalBarcode);
+ call('bundle.setStatus',{id:bd.id,status:'INACTIVE',reason:'Uji nonaktif'});index=call('sku.packagePicker');assert.equal(index.rows.length,1);assert.equal(index.rows[0].sku,mp.sku);
+});
+test('package search supports package name, component names, exact code and GTIN with optional type filtering',async()=>{
+ const c={};vm.runInNewContext(fs.readFileSync('apps-script/src/SkuPicker.html','utf8').replace(/^<script>\s*/,'').replace(/<\/script>\s*$/,''),c);
+ const rows=[{sku:'BD000001',saleType:'bundle',displayName:'Paket Lengkap',searchText:'Hanasui Acne Day Night',gtin:'8998824552893'},{sku:'MP000001',saleType:'multipack',displayName:'Paket 3 Acne Day',gtin:'8992796011501'}];c.PackagePicker.load=()=>Promise.resolve(rows);
+ assert.equal((await c.PackagePicker.search('paket acne')).length,2);assert.equal((await c.PackagePicker.search('paket acne','bundle'))[0].sku,'BD000001');assert.equal((await c.PackagePicker.search('BD000001'))[0].sku,'BD000001');assert.equal((await c.PackagePicker.search('8998824552893'))[0].sku,'BD000001');assert.equal((await c.PackagePicker.search('8998824552894')).length,0);
+});
+test('package cache coalesces requests and rejects old-account responses; master changes clear both pickers',async()=>{
+ let account='a',resolve,calls=0;const c={Date,FastReadCache:{key:()=>account,get:()=>null,put(){}},api:()=>{calls++;return new Promise(r=>resolve=r);}};vm.runInNewContext(fs.readFileSync('apps-script/src/SkuPicker.html','utf8').replace(/^<script>\s*/,'').replace(/<\/script>\s*$/,''),c);
+ const a=c.PackagePicker.load(),b=c.PackagePicker.load();assert.equal(calls,1);resolve({rows:[{sku:'BD000001'}]});await Promise.all([a,b]);assert.equal((await c.PackagePicker.load())[0].sku,'BD000001');assert.equal(calls,1);
+ c.SkuPicker.clear();const old=c.PackagePicker.load(),resolveOld=resolve;account='b';const latest=c.PackagePicker.load();resolve({rows:[{sku:'BD000002'}]});await latest;resolveOld({rows:[{sku:'OLD'}]});assert.equal((await old).length,0);assert.equal((await c.PackagePicker.load())[0].sku,'BD000002');
+ c.PackagePicker.observe('bundle.list',{});assert.ok(c.PackagePicker.data);c.PackagePicker.observe('bundle.save',{});assert.equal(c.PackagePicker.data,null);
+});

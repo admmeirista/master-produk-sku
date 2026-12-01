@@ -24,7 +24,7 @@ function shopeeSelectionValid(type, lines) {
   return type === 'single' ? lines.length === 1 && Number(lines[0].quantity) === 1 : type === 'multipack' ? lines.length === 1 && Number(lines[0].quantity) >= 2 : lines.length >= 2;
 }
 function shopeeOpenReview(r, done, navigation) {
-  var w = can('mapping.write'), type = r.saleType || 'unclear', target = r.target, seq = 0, saving = false, resolved = null, brandId = r.reviewBrandId||'', brandManual=!!r.reviewBrandManual, pickerRows=[], lastRequest=null;
+  var w = can('mapping.write'), type = r.saleType || 'unclear', target = r.target, seq = 0, saving = false, resolved = null, brandId = r.reviewBrandId||'', brandManual=!!r.reviewBrandManual, pickerRows=[], lastRequest=null,packageControl=null,chosenPackageSku='';
   var lines = (r.expectedComponents && r.expectedComponents.length ? r.expectedComponents : target ? target.components : []).map(function(c) { var detail=target&&target.components.find(function(x){return x.sku===c.sku;});return {sku:c.sku,quantity:c.quantity,name:c.name||detail&&detail.name||'',brandId:c.brandId||'',brandName:c.brandName||'',searchQuery:c.searchQuery||'',brandManual:!!c.brandManual,gtin:c.gtin||detail&&detail.gtin||''}; });
   if (!lines.length) lines = [{sku:'',quantity:type === 'multipack' ? Number(r.quantity)||2 : 1}];
   var initialSelectionKey=shopeeSelectionKey(type,lines);
@@ -54,7 +54,26 @@ function shopeeOpenReview(r, done, navigation) {
     $('#svComposition',m).innerHTML=shown&&type!=='single'?shopeeBom(shown.components):'';
 
   }
-  function selection() { return {saleType:type,components:lines.map(function(c){return {sku:c.sku,quantity:Number(c.quantity)};}),preferredSku:r.targetSku || r.target && r.target.sku || ''}; }
+  function selection() { return {saleType:type,components:lines.map(function(c){return {sku:c.sku,quantity:Number(c.quantity)};}),preferredSku:chosenPackageSku || r.targetSku || r.target && r.target.sku || ''}; }
+  function packageOption(t){return t&&t.kind!=='single'?{sku:t.sku,displayName:t.name,saleType:t.kind,gtin:t.gtin||'',internalBarcode:t.internalBarcode||'',quantity:t.components.reduce(function(n,c){return n+Number(c.quantity);},0),target:t}:null;}
+  function usePackage(item,meta){
+    if(!w||saving)return;
+    if(meta&&meta.source==='scan-pending'){++seq;chosenPackageSku='';resolved=null;target=null;barcodeForm.set({},false);drawTarget();buttons();$('#svResolution',m).textContent='Memeriksa barcode paket yang dipindai…';return;}
+    if(!item){chosenPackageSku='';changed();return;}
+    var selected=item.target;if(!selected||!selected.active||!['multipack','bundle'].includes(selected.kind))return;
+    ++seq;r.packageSearchQuery='';chosenPackageSku=selected.sku;type=selected.kind;target=selected;
+    lines=selected.components.map(function(c){return {sku:c.sku,quantity:Number(c.quantity),name:c.name||'',gtin:c.gtin||'',searchQuery:''};});
+    $('#svType',m).value=type;resolved={target:target,key:shopeeSelectionKey(type,lines),signature:null};r.pendingBarcode=null;barcodeForm.set(target,false);
+    $('#svError',m).innerHTML='';drawLines();drawTarget();buttons();$('#svResolution',m).textContent='Paket terdaftar dipilih: '+target.sku+' · Komposisi dan qty mengikuti master paket.';
+  }
+  function bindPackagePicker(){
+    $('#svPackageField',m).classList.toggle('hidden',type==='single');
+    if(typeof PackagePicker==='undefined'||typeof combo!=='function')return;
+    packageControl=combo($('#svPackagePicker',m),{value:packageOption(target),placeholder:'Cari nama paket, MP/BD, atau GTIN…',preserveQuery:true,query:r.packageSearchQuery||'',onQuery:function(q){r.packageSearchQuery=q;},disabled:!w,
+      load:function(q){return PackagePicker.search(q);},label:function(item){return item.sku+' — '+item.displayName;},sub:function(item){return (item.saleType==='multipack'?'MP':'BD')+' · '+item.quantity+' unit'+(item.gtin?' · GTIN '+item.gtin:item.internalBarcode?' · Barcode internal '+item.internalBarcode:' · Tanpa GTIN');},
+      strictEnter:function(q){return !!SkuPicker.barcodeKey(q);},
+      enterChoice:function(items,q,active){if(SkuPicker.barcodeKey(q)){var exact=items.filter(function(item){return SkuPicker.barcodeMatches(item,q);});return exact.length===1?exact[0]:null;}return items[active]||null;},empty:'Tidak ada paket aktif yang cocok. Periksa status paket di Paket Penjualan.',onChange:usePackage});
+  }
   function buttons() {
     if (!w) return;
     var fresh = resolved && resolved.key === shopeeSelectionKey(type,lines), missing = fresh && !resolved.target && !resolved.blocked;
@@ -73,6 +92,7 @@ function shopeeOpenReview(r, done, navigation) {
   }
   function accept(result,key) {
     resolved = result; resolved.key = key; target = result.target; barcodeForm.set(type==='single'?(target||{}):(r.pendingBarcode||target||{}),type==='single');r.pendingBarcode=null; drawTarget();
+    if(packageControl&&!r.packageSearchQuery)packageControl.set(packageOption(target));
     $('#svResolution',m).textContent = result.blocked || (target ? 'Menggunakan SKU yang sudah ada: '+target.sku+' · Total '+result.quantity+' unit per pembelian.' : 'Paket belum ada. '+(can('product.write')?'Buat dan setujui langsung; paket akan tersimpan di Paket Penjualan.':'Akun ini belum memiliki izin membuat paket.'));
     buttons();
   }
@@ -83,24 +103,26 @@ function shopeeOpenReview(r, done, navigation) {
   function updateBrand(){if(brandManual||!pickerRows.length||typeof shopeeAutoBrand==='undefined')return;var next=shopeeAutoBrand(pickerRows,r,lines);if(next!==brandId){brandId=next;$('#svBrand',m).value=brandId;drawLines();}}
   function changed() {
     if (!w || saving) return;
+    if(packageControl)packageControl.set(null);
     updateBrand();++seq; resolved=null;target=null;barcodeForm.set({},type==='single');drawTarget();$('#svError',m).innerHTML='';buttons();
     if (!shopeeSelectionValid(type,lines)) {$('#svResolution',m).textContent=type==='bundle'?'Pilih minimal dua SKU barang berbeda dan jumlahnya.':'Pilih SKU barang dan jumlah yang sesuai (satuan 1, MP minimal 2).';return;}
     $('#svResolution',m).textContent=type==='single'?'Memeriksa SKU barang…':'Mencari paket dengan isi yang sama…';
     lookup(seq,shopeeSelectionKey(type,lines),selection());
   }
   function drawLines() {
+    $('#svItemsLabel',m).textContent=type==='single'?'Barang yang dijual':'Komposisi paket';
     $$('[data-sale-type]',m).forEach(function(b){b.setAttribute('aria-pressed',String(b.getAttribute('data-sale-type')===type));});
     packageLines($('#svLines',m),{prefix:'sv',lines:lines,type:type,writable:w&&!saving,reviewCards:true,pickerRows:pickerRows,brandId:brandId,changed:changed,remove:function(i){if(saving)return;lines.splice(i,1);drawLines();changed();}});
     if(w)$('#svAdd',m).classList.toggle('hidden',type!=='bundle');
   }
-  drawTarget();drawLines();
+  drawTarget();drawLines();bindPackagePicker();
   if(!w)return m;
   $('#svBrand',m).onchange=function(){brandManual=true;brandId=this.value;drawLines();};
   if(typeof SkuPicker!=='undefined'){
     $('#svPickerStatus',m).textContent='Menyiapkan pilihan SKU…';
     SkuPicker.load().then(function(rows){if(!m.isConnected)return;pickerRows=rows;var brands={};rows.forEach(function(item){if(item.brandId)brands[item.brandId]=item.brandName;});$('#svBrand',m).innerHTML='<option value="">Semua brand</option>'+Object.keys(brands).sort(function(a,b){return brands[a].localeCompare(brands[b],'id');}).map(function(id){return '<option value="'+esc(id)+'">'+esc(brands[id])+'</option>';}).join('');updateBrand();drawLines();drawTarget();$('#svBrand',m).value=brandId;$('#svBrand',m).disabled=saving;$('#svPickerStatus',m).textContent=type==='bundle'?'Setiap barang dapat memakai brand berbeda.':'Cari langsung, atau persempit pilihan dengan brand.';}).catch(function(){if(m.isConnected)$('#svPickerStatus',m).textContent='Pilihan belum termuat. Klik kolom SKU untuk mencoba lagi.';});
   }
-  $('#svType',m).onchange=function(){if(saving)return;type=this.value;if(type==='single'||type==='multipack'){lines=lines.slice(0,1);if(!lines.length)lines=[{sku:'',quantity:1}];lines[0].quantity=type==='single'?1:Math.max(2,Number(lines[0].quantity)||2);}else if(type==='bundle'){while(lines.length<2)lines.push({sku:'',quantity:1});}drawLines();changed();};
+  $('#svType',m).onchange=function(){if(saving)return;type=this.value;chosenPackageSku='';if(type==='single'||type==='multipack'){lines=lines.slice(0,1);if(!lines.length)lines=[{sku:'',quantity:1}];lines[0].quantity=type==='single'?1:Math.max(2,Number(lines[0].quantity)||2);}else if(type==='bundle'){while(lines.length<2)lines.push({sku:'',quantity:1});}drawLines();changed();bindPackagePicker();};
   $('#svAdd',m).onclick=function(){if(saving)return;lines.push({sku:'',quantity:1});drawLines();changed();};
   // Usulan yang sudah membawa target & BOM lengkap langsung dapat disetujui.
   if(target && target.active && shopeeSelectionValid(type,lines) && shopeeSelectionKey(type,lines)===shopeeSelectionKey(target.kind,target.components)) {
