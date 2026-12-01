@@ -66,6 +66,7 @@ function shopeeOpenReview(r, done, navigation) {
     $('#svApproveNext',m).textContent=missing?'Buat paket & berikutnya':'Setujui & berikutnya';
     $('#svActionHint',m).textContent=missing?'Paket baru akan dibuat dan disimpan ke Paket Penjualan.':fresh&&target?'Menggunakan SKU '+target.sku+' yang sudah tersedia.':'Pilih SKU dan qty untuk memeriksa kecocokan.';
     $('#svReview',m).disabled = saving;
+    var revoke=$('#svRevoke',m);if(revoke)revoke.disabled=saving;
     $('#svResolution',m).classList.toggle('review-resolution-new',!!missing);
     $('#svResolution',m).classList.toggle('review-resolution-wait',!fresh||!!resolved.blocked);
     if(fresh&&resolved.target)$('#svResolution',m).textContent=(type==='single'?'SKU satuan sesuai · ':'Paket ditemukan · ')+resolved.target.sku+' — '+resolved.target.name;
@@ -118,7 +119,7 @@ function shopeeOpenReview(r, done, navigation) {
     if(action==='needs_review')p.draft={saleType:type,components:lines.filter(function(c){return !!c.sku;}).map(function(c){return {sku:c.sku,quantity:Number(c.quantity)};}),targetSku:target&&target.sku||'',targetSignature:target&&target.signature||''};
     var requestSignature=JSON.stringify(Object.assign({},p,{requestKey:''}));if(lastRequest&&lastRequest.signature===requestSignature)p.requestKey=lastRequest.key;else lastRequest={signature:requestSignature,key:p.requestKey};
     ++seq;saving=true;buttons();
-    var resume=Object.assign({},r,{saleType:type,expectedComponents:selection().components,target:target,targetSku:target&&target.sku||'',note:p.note,pendingBarcode:p.barcode||null});
+    var resume=action==='revoke'?Object.assign({},r):Object.assign({},r,{saleType:type,expectedComponents:selection().components,target:target,targetSku:target&&target.sku||'',note:p.note,pendingBarcode:p.barcode||null});
     if(ShopeeReviewJobs.get(r.id)){saving=false;buttons();return toast('Produk ini masih berada di antrean penyimpanan.','warn');}
     m.close();ShopeeReviewJobs.enqueue(r,p,resume);done(r,!!advance,'pending');
   }
@@ -126,6 +127,7 @@ function shopeeOpenReview(r, done, navigation) {
   $('#svApproveNext',m).onclick=function(){save('approve',!!(resolved&&!resolved.target),this,true);};
   $('#svCreate',m).onclick=function(){save('approve',true,this);};
   $('#svReview',m).onclick=function(){save('needs_review',false,this);};
+  if($('#svRevoke',m))$('#svRevoke',m).onclick=function(){save('revoke',false,this);};
   return m;
 }
 </script>

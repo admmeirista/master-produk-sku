@@ -73,7 +73,7 @@ function shopeeStatus_(r, catalog) {
 }
 function shopeeView_(r, catalog) {
   const t = catalog[r.TargetSku] || null, status = shopeeStatus_(r, catalog);
-  return { id: r.ListingID, store: r.StoreAccount, productId: r.ExternalProductId, variationId: r.ExternalVariationId || '', name: r.ListingName, variationName: r.VariationName || '', parentSku: r.ExternalParentSku || '', sellerSku: r.ExternalSku || '', gtin: r.ExternalGTIN || '', price: r.Price || 0, stock: r.Stock || 0, saleType: r.SaleType || 'unclear', quantity: r.SaleQuantity || '', expectedComponents: r.ExpectedComponents || [], targetSku: r.TargetSku || '', target: t, status, note: r.ReviewNote || '', reviewer: r.ReviewedBy || '', reviewedAt: r.ReviewedAt || '', reviewRequested:(r.ReviewStatus==='needs_review'&&!!r.ReviewedAt)||shopeePendingPackage_(r), version: Number(r.Version) || 1, source: r.SourceFile || '', sourceRow: r.SourceRow || '', importedAt: r.ImportedAt || '', skuMatches: !!t && r.ExternalSku === t.sku, gtinMatches: !!t && !!t.gtin && r.ExternalGTIN === t.gtin, issues: r.TargetSku ? shopeeValidateTarget_(r, t).concat(status === 'mismatch' && r.ReviewStatus === 'approved' ? ['Master berubah setelah persetujuan; periksa kembali.'] : []) : [] };
+  return { id: r.ListingID, store: r.StoreAccount, productId: r.ExternalProductId, variationId: r.ExternalVariationId || '', name: r.ListingName, variationName: r.VariationName || '', parentSku: r.ExternalParentSku || '', sellerSku: r.ExternalSku || '', gtin: r.ExternalGTIN || '', price: r.Price || 0, stock: r.Stock || 0, saleType: r.SaleType || 'unclear', quantity: r.SaleQuantity || '', expectedComponents: r.ExpectedComponents || [], targetSku: r.TargetSku || '', target: t, status, note: r.ReviewNote || '', reviewer: r.ReviewedBy || '', approvalRecorded:r.ReviewStatus==='approved', reviewedAt: r.ReviewedAt || '', reviewRequested:(r.ReviewStatus==='needs_review'&&!!r.ReviewedAt)||shopeePendingPackage_(r), version: Number(r.Version) || 1, source: r.SourceFile || '', sourceRow: r.SourceRow || '', importedAt: r.ImportedAt || '', skuMatches: !!t && r.ExternalSku === t.sku, gtinMatches: !!t && !!t.gtin && r.ExternalGTIN === t.gtin, issues: r.TargetSku ? shopeeValidateTarget_(r, t).concat(status === 'mismatch' && r.ReviewStatus === 'approved' ? ['Master berubah setelah persetujuan; periksa kembali.'] : []) : [] };
 }
 function shopeePendingPackage_(r){return r.ReviewStatus==='suggested'&&!r.TargetSku&&['multipack','bundle'].includes(r.SaleType)&&Array.isArray(r.ExpectedComponents)&&r.ExpectedComponents.length>0;}
 function shopeeDisplayStatus_(r, catalog) {
@@ -192,7 +192,8 @@ function shopeeReview_(user, p) {
   if (!r) throw new AppError('Listing tidak ditemukan.');
   if (Number(p.version) !== Number(r.Version || 1)) throw new AppError('Listing sudah diubah pengguna lain. Muat ulang sebelum menyimpan.', [], 'CONFLICT');
   const action = p.action || 'approve', note = cleanText(p.note).slice(0, 4000);
-  if (!['approve', 'needs_review', 'ignored'].includes(action)) throw new AppError('Tindakan pemeriksaan tidak dikenal.');
+  if (!['approve', 'needs_review', 'ignored', 'revoke'].includes(action)) throw new AppError('Tindakan pemeriksaan tidak dikenal.');
+  if(action==='revoke'&&r.ReviewStatus!=='approved')throw new AppError('Persetujuan sudah dibatalkan atau pemetaan belum disetujui. Muat ulang daftar.',[],'CONFLICT');
   const patch = { ReviewNote: note, ReviewedBy: user.email, ReviewedAt: now_(), UpdatedAt: now_(), Version: Number(r.Version || 1) + 1 };
   let packageCreated = false, reviewedTarget=null;
   if (action === 'approve') {
@@ -230,6 +231,7 @@ function shopeeReview_(user, p) {
     reviewedTarget=target;
     shopeeUpsertMapping_(user, r, target, note);
   } else {
+    if(action==='revoke')patch.ReviewNote='Persetujuan dibatalkan; periksa kembali jenis penjualan dan komposisi sebelum disetujui ulang.';
     if (action==='ignored'&&note.length < 3) throw new AppError('Alasan pemeriksaan wajib diisi.');
     if(action==='needs_review'&&p.draft){
       const draft=p.draft,type=draft.saleType;
@@ -246,7 +248,7 @@ function shopeeReview_(user, p) {
         patch.TargetSku=target.sku;reviewedTarget=target;
       }
     }
-    Object.assign(patch, { ReviewStatus: action, ReviewedTargetSignature: '' }); shopeeDisableMapping_(r);
+    Object.assign(patch, { ReviewStatus: action==='revoke'?'needs_review':action, ReviewedTargetSignature: '' }); shopeeDisableMapping_(r);
   }
   const before = { targetSku: r.TargetSku, status: r.ReviewStatus };
   T.update(r, patch); audit_(user.email, 'shopee.' + action, 'shopee_listing', r.ListingID, before, { targetSku: r.TargetSku, status: r.ReviewStatus, targetSignature:r.ReviewedTargetSignature||'' }, { note });

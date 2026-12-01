@@ -21,6 +21,21 @@ function ui(write = false) {
   vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../src/ShopeeReviewHelpers.html'), 'utf8').replace(/^<script>\s*/, '').replace(/<\/script>\s*$/, ''), context);
   return { context, modals, calls, elements };
 }
+
+test('approved mappings expose revoke approval and queue the change without requiring a loaded picker or saving unfinished edits',async()=>{
+ const {context:c,elements,modals}=ui(true);let resolve,request;const events=[];c.api=(action,p)=>{request={action,p};return new Promise(r=>resolve=r);};
+ const row={id:'revoke',status:'approved',approvalRecorded:true,version:3,saleType:'single',name:'Paket Acne Expert',targetSku:'PRD000065-001',target:{sku:'PRD000065-001',kind:'single',active:true,components:[{sku:'PRD000065-001',quantity:1}]},expectedComponents:[{sku:'PRD000065-001',quantity:1}]};
+ c.shopeeOpenReview(row,(...args)=>events.push(args));assert.match(modals[0].html,/id="svRevoke"[^>]*>Batalkan persetujuan/);
+ elements['#svType'].value='bundle';elements['#svType'].onchange();elements['#svRevoke'].onclick();elements['#svRevoke'].onclick();assert.equal(request.action,'shopee.review');assert.equal(request.p.action,'revoke');assert.equal(request.p.draft,undefined);assert.equal(request.p.selection,undefined);assert.equal(modals[0].isConnected,false);assert.equal(row.status,'approved');assert.equal(events[0][2],'pending');
+ assert.equal(c.ShopeeReviewJobs.get(row.id).resume.saleType,'single','cancel approval must preserve the stored mapping rather than unfinished form edits');
+ resolve({...row,status:'needs_review',approvalRecorded:false,version:4});await new Promise(setImmediate);assert.equal(c.ShopeeReviewJobs.jobs[0].updated.status,'needs_review');
+});
+
+test('revoke control is hidden from read-only users and mappings which have no recorded approval',()=>{
+ for(const [write,row,expected]of [[false,{status:'approved'},false],[true,{status:'needs_review'},false],[true,{status:'mismatch',approvalRecorded:true},true]]){
+  const {context:c}=ui(write),html=c.shopeeReviewShell({...row,name:'Uji'},write);assert.equal(html.includes('id="svRevoke"'),expected);
+ }
+});
 test('setiap baris BD memiliki brand sendiri; mengganti brand hanya mengosongkan SKU baris itu',async()=>{
  const {context:c,elements}=ui(true),pickers=[],rows=[{sku:'PRD000001-001',brandId:'p',brandName:'Purbasari',displayName:'Body Serum'},{sku:'PRD000002-001',brandId:'v',brandName:'Viva',displayName:'Air Mawar'}],lines=[{sku:rows[0].sku,quantity:1},{sku:rows[1].sku,quantity:2}],host={innerHTML:''};let changed=0;
  c.SkuPicker={load:()=>Promise.resolve(rows)};c.skuCombo=(host,kinds,select,placeholder,value,filter)=>pickers.push({host,select,filter});
