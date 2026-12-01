@@ -17,3 +17,10 @@ test('inline Shopee export uses the shared placement rules and offers retry for 
  let html=c.infoShopeeDetail(r,true);assert.ok(html.includes('MP000033'));assert.ok(!html.includes('PRD000011'));assert.ok(html.includes('Kosong (tanpa variasi)'));r.reviewJobState='error';html=c.infoShopeeDetail(r,true);assert.ok(html.includes('data-info-retry'));assert.ok(html.includes('Coba simpan kembali'));
  r.listingShape={kind:'variants'};r.target={sku:'PRD000011-001',parentSku:'PRD000011',kind:'single',active:true,gtin:'8992796011501'};html=c.infoShopeeDetail(r,true);assert.ok(html.includes('PRD000011-001'));assert.ok(html.includes('8992796011501'));assert.ok(!html.includes('Kosong (tanpa variasi)'));
 });
+test('Shopee table keeps source identity on the left and master SKU, own GTIN and photo on the right',()=>{
+ const c=load({esc:s=>String(s||''),can:()=>true,SHOPEE_SELECTED:{},shopeeBadge:s=>s,shopeeDisplayStatus:r=>r.status,shopeeMatchScore:()=> '100%'});
+ const html=c.infoShopeeRows({page:1,pageSize:50,rows:[{id:'1',name:'Shopee Name',parentSku:'SOURCE-PARENT',sellerSku:'SOURCE-SKU',gtin:'SOURCE-GTIN',variationName:'Pilihan Shopee',status:'approved',productSales:123,target:{sku:'MP000033',name:'Master Name',kind:'multipack',gtin:'MASTER-GTIN',variationName:'100 ml',imageUrl:'https://example.test/master.jpg'}}]},true);
+ const source=html.slice(html.indexOf('<td data-label="Shopee saat ini"'),html.indexOf('<td data-label="Master Sistem"')),master=html.slice(html.indexOf('<td data-label="Master Sistem"'),html.indexOf('<td data-label="Status & kecocokan"'));
+ assert.ok(source.includes('Shopee Name'));assert.ok(source.includes('SOURCE-PARENT'));assert.ok(source.includes('SOURCE-SKU'));assert.ok(source.includes('SOURCE-GTIN'));assert.ok(!source.includes('master.jpg'));assert.ok(!source.includes('Master Name'));
+ assert.ok(master.includes('Master Name'));assert.ok(master.includes('MP000033'));assert.ok(master.includes('MASTER-GTIN'));assert.ok(master.includes('master.jpg'));assert.ok(!master.includes('SOURCE-SKU'));assert.ok(!master.includes('SOURCE-GTIN'));
+});
