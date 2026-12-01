@@ -449,7 +449,7 @@ function combo(host, o) {
   };
   var openList = function () { if (o.disabled) return; open = true; list.classList.remove('hidden'); query(input.value && cur && input.value === o.label(cur) ? '' : input.value); };
   var close = function () { ++seq;clearTimeout(searchTimer);loading=false;open = false; list.classList.add('hidden'); show(); };
-  var pick = function (it) { rememberQuery('');cur = it; close(); if (o.onChange) o.onChange(it); };
+  var pick = function (it,meta) { rememberQuery('');cur = it; close(); if (o.onChange) o.onChange(it,meta); };
   var create = function () {
     var q = typed(); close();
     Promise.resolve(o.create.run(q)).then(function (it) { if (it) pick(it); }).catch(function () {});
@@ -465,8 +465,9 @@ function combo(host, o) {
       var q=input.value;
       // Jangan tinggalkan SKU sebelumnya sebagai komponen yang seolah-olah
       // cocok ketika scan baru tidak ditemukan atau masih menunggu hasil.
-      if(o.strictEnter&&o.strictEnter(q)&&cur){cur=null;if(o.onChange)o.onChange(null);}
-      function choose(){if(input.isConnected===false||!open||input.value!==q)return;var it=o.enterChoice?o.enterChoice(items,q,active):items[active];if(it)pick(it);else if(canCreate())create();}
+      var scanned=o.strictEnter&&o.strictEnter(q);
+      if(scanned&&cur){var previous=cur;cur=null;if(o.onChange)o.onChange(null,{source:'scan-pending',previousItem:previous});}
+      function choose(){if(input.isConnected===false||!open||input.value!==q)return;var it=o.enterChoice?o.enterChoice(items,q,active):items[active];if(it)pick(it,{source:scanned?'scan':'keyboard',query:q});else if(canCreate())create();}
       if(open&&!loading&&loadedQuery===q)choose();
       else {open=true;list.classList.remove('hidden');query(q).then(function(current){if(current)choose();});}
     }
