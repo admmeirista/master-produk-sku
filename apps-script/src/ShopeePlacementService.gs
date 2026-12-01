@@ -16,7 +16,9 @@ function shopeeAttachShapes_(views,batchId){
   }
   views.forEach(r=>{r.effectiveSku=r.listingShape.kind==='single'?r.parentSku:r.listingShape.kind==='variants'?r.sellerSku:'';r.skuMatches=!!r.target&&!!r.effectiveSku&&r.effectiveSku===r.target.sku;});
   const keys=new Set(views.map(r=>JSON.stringify([r.store,r.productId]))),shown=new Set(views.map(r=>r.id));
-  const siblings=db_('SHOPEE_LISTINGS').rows().filter(r=>r.ReviewStatus==='approved'&&!shown.has(r.ListingID)&&keys.has(JSON.stringify([r.StoreAccount,r.ExternalProductId]))),catalog=siblings.length?shopeeCatalog_(siblings.map(r=>r.TargetSku)):{};
+  const records=db_('SHOPEE_LISTINGS').rows(),siblings=records.filter(r=>r.ReviewStatus==='approved'&&!shown.has(r.ListingID)&&keys.has(JSON.stringify([r.StoreAccount,r.ExternalProductId]))),catalog=siblings.length?shopeeCatalog_(siblings.map(r=>r.TargetSku)):{};
+  const packageGroups={};records.filter(r=>keys.has(JSON.stringify([r.StoreAccount,r.ExternalProductId]))&&!shopeePackageOmission_({name:r.ListingName,variationName:r.VariationName})&&(r.ReviewStatus==='approved'||(!r.ReviewedAt&&r.ExternalGTIN&&/\b(lengkap|komplit|komplet|full|complete)\b/i.test(r.VariationName||'')))).forEach(r=>{const key=JSON.stringify([r.StoreAccount,r.ExternalProductId]);(packageGroups[key]=packageGroups[key]||[]).push(r);});
+  views.forEach(v=>{v.packageReferences=(packageGroups[JSON.stringify([v.store,v.productId])]||[]).filter(r=>r.ListingID!==v.id&&(!v.source||!r.SourceFile||r.SourceFile===v.source)).map(r=>({sku:r.ReviewStatus==='approved'?r.TargetSku:'',gtin:r.ExternalGTIN||''}));});
   shopeeApplyParentGroups_(views,views.filter(r=>r.status==='approved').concat(siblings.map(r=>shopeeView_(r,catalog))));
   return views;
 }

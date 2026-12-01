@@ -6,6 +6,7 @@ function shopeeMatchCode_(row,index){
   if(!/^(?:PRD\d{6}-\d{3}|(?:MP|BD)\d{6})$/.test(code))return null;
   const doc=index.bySku[code],t=doc&&doc.target;
   if(!t)return {method:'system_sku',score:0,proposed:false,candidateSku:code,reason:'Kode SKU Shopee tidak ditemukan pada master aktif.'};
+  if(t.kind==='bundle'||shopeePackageOmission_(row))return shopeeMatchPackage_(row,index);
   const semantic=shopeeMatchListing_(row,index,t,true),reasons=['Kode SKU Shopee sama persis dengan SKU jual master'],qty=shopeeMatchSale_(row);
   let safe=!!semantic&&semantic.score>=82&&!qty.unclear&&qty.type===t.kind&&qty.quantity===doc.quantity;
   if(kind==='single'&&row.sellerSku)safe=false;

@@ -15,7 +15,7 @@ function shopeeStrongCandidates_(p,selectedIds){
     if(!p.roundtripOnly&&v.gtin&&match&&match.proposed&&!match.needsPackage&&match.score===95&&catalog[match.candidateSku]&&catalog[match.candidateSku].kind==='multipack'){
       const semantic=shopeeMatchListing_(v,index,null,true);if(semantic&&semantic.proposed&&semantic.score>=97&&semantic.candidateSku===match.candidateSku)match=semantic;
     }
-    if(!match||!match.proposed||match.score<97||match.needsPackage||(p.gtinOnly&&match.method!=='gtin'))return;
+    if(!match||match.manualOnly||!match.proposed||match.score<97||match.needsPackage||(p.gtinOnly&&match.method!=='gtin'))return;
     const t=catalog[match.candidateSku];if(!t||!t.active||(!p.roundtripOnly&&(!['single','multipack'].includes(t.kind)||t.components.length!==1)))return;
     if(v.target&&v.target.active&&v.target.sku!==t.sku)return;
     const component=catalog[t.components[0].sku],codes=new Set([t.gtin,component&&component.gtin,component&&component.internalBarcode].filter(Boolean));
