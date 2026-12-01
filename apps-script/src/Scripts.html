@@ -416,7 +416,7 @@ function api(action, payload, opts) {
  * combo(el, { load: (q) => Promise<items> | items, value: item|null, label(item), sub(item), code(item),
  *             placeholder, onChange(item), disabled, empty }) */
 function combo(host, o) {
-  var cur = o.value || null, items = [], active = -1, open = false, seq = 0, blurTimer, searchDraft = o.query || '';
+  var cur = o.value || null, items = [], active = -1, open = false, seq = 0, blurTimer, searchTimer, loadedQuery = null, loading = false, searchDraft = o.query || '';
   host.className = 'cb-wrap';
   host.innerHTML = '<input class="in" autocomplete="off" spellcheck="false" placeholder="' + esc(o.placeholder || 'Cari…') + '"' + (o.disabled ? ' disabled' : '') + '>' +
     (o.disabled ? '' : '<button type="button" class="cb-clear hidden" tabindex="-1" title="Kosongkan">' + icon('x') + '</button>') + '<span class="cb-caret">' + icon('chevDown') + '</span><div class="cb-list hidden"></div>';
@@ -443,24 +443,33 @@ function combo(host, o) {
   };
   var query = function (q) {
     var my = ++seq;
-    if (!items.length) list.innerHTML = '<div class="cb-empty">Memuat…</div>';
-    Promise.resolve(o.load(q)).then(function (res) { if (my !== seq) return; items = res || []; active = items.length ? 0 : canCreate() ? 0 : -1; render(); }).catch(function () {if(my!==seq)return;items=[];active=-1;list.innerHTML='<div class="cb-empty" role="alert">Pilihan belum termuat. Ketik ulang untuk mencoba lagi.</div>';});
+    loading=true;loadedQuery=null;items=[];active=-1;
+    list.innerHTML = '<div class="cb-empty">Memuat…</div>';
+    return Promise.resolve(o.load(q)).then(function (res) { if (my !== seq) return false; loading=false;loadedQuery=q;items = res || []; active = items.length ? 0 : canCreate() ? 0 : -1; render();return true; }).catch(function () {if(my!==seq)return false;loading=false;items=[];active=-1;list.innerHTML='<div class="cb-empty" role="alert">Pilihan belum termuat. Ketik ulang untuk mencoba lagi.</div>';return false;});
   };
   var openList = function () { if (o.disabled) return; open = true; list.classList.remove('hidden'); query(input.value && cur && input.value === o.label(cur) ? '' : input.value); };
-  var close = function () { open = false; list.classList.add('hidden'); show(); };
+  var close = function () { ++seq;clearTimeout(searchTimer);loading=false;open = false; list.classList.add('hidden'); show(); };
   var pick = function (it) { rememberQuery('');cur = it; close(); if (o.onChange) o.onChange(it); };
   var create = function () {
     var q = typed(); close();
     Promise.resolve(o.create.run(q)).then(function (it) { if (it) pick(it); }).catch(function () {});
   };
   input.onfocus = function () { clearTimeout(blurTimer);if(!searchDraft)input.select(); openList(); };
-  var search = debounce(function () { if (!open) openList(); else query(input.value); }, 120);
-  input.oninput = function () { if(o.preserveQuery)rememberQuery(input.value);search(); };
+  input.oninput = function () { ++seq;loadedQuery=null;active=-1;items=[];if(o.preserveQuery)rememberQuery(input.value);clearTimeout(searchTimer);searchTimer=setTimeout(function(){if(!open)openList();else query(input.value);},120); };
   input.onblur = function () { blurTimer=setTimeout(close, 120); };
   input.onkeydown = function (e) {
     if (e.key === 'ArrowDown') { e.preventDefault(); if (!open) openList(); active = Math.min(items.length - (canCreate() ? 0 : 1), active + 1); render(); }
     else if (e.key === 'ArrowUp') { e.preventDefault(); active = Math.max(0, active - 1); render(); }
-    else if (e.key === 'Enter') { if (open && items[active]) { e.preventDefault(); pick(items[active]); } else if (open && canCreate()) { e.preventDefault(); create(); } }
+    else if (e.key === 'Enter') {
+      e.preventDefault();clearTimeout(searchTimer);
+      var q=input.value;
+      // Jangan tinggalkan SKU sebelumnya sebagai komponen yang seolah-olah
+      // cocok ketika scan baru tidak ditemukan atau masih menunggu hasil.
+      if(o.strictEnter&&o.strictEnter(q)&&cur){cur=null;if(o.onChange)o.onChange(null);}
+      function choose(){if(input.isConnected===false||!open||input.value!==q)return;var it=o.enterChoice?o.enterChoice(items,q,active):items[active];if(it)pick(it);else if(canCreate())create();}
+      if(open&&!loading&&loadedQuery===q)choose();
+      else {open=true;list.classList.remove('hidden');query(q).then(function(current){if(current)choose();});}
+    }
     else if (e.key === 'Escape') { input.blur(); }
   };
   if (clear) clear.onmousedown = function (e) { e.preventDefault(); rememberQuery('');cur = null; show(); if (o.onChange) o.onChange(null); };

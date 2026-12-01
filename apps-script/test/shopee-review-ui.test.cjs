@@ -25,17 +25,17 @@ test('setiap baris BD memiliki brand sendiri; mengganti brand hanya mengosongkan
  const {context:c,elements}=ui(true),pickers=[],rows=[{sku:'PRD000001-001',brandId:'p',brandName:'Purbasari',displayName:'Body Serum'},{sku:'PRD000002-001',brandId:'v',brandName:'Viva',displayName:'Air Mawar'}],lines=[{sku:rows[0].sku,quantity:1},{sku:rows[1].sku,quantity:2}],host={innerHTML:''};let changed=0;
  c.SkuPicker={load:()=>Promise.resolve(rows)};c.skuCombo=(host,kinds,select,placeholder,value,filter)=>pickers.push({host,select,filter});
  c.packageLines(host,{prefix:'bp',lines,type:'bundle',writable:true,brandId:'p',changed:()=>changed++,remove:()=>{}});await new Promise(setImmediate);
- assert.match(host.innerHTML,/bpBrand0/);assert.match(host.innerHTML,/bpBrand1/);assert.equal(elements['#bpBrand0'].value,'p');assert.equal(elements['#bpBrand1'].value,'v');assert.equal(pickers.at(-1).filter.brandId,'v');
- elements['#bpBrand0'].value='v';elements['#bpBrand0'].onchange();assert.equal(lines[0].sku,'');assert.equal(lines[1].sku,rows[1].sku);assert.equal(lines[1].quantity,2);assert.equal(changed,1);assert.equal(pickers.at(-1).filter.brandId,'v');
+ assert.match(host.innerHTML,/bpBrand0/);assert.match(host.innerHTML,/bpBrand1/);assert.equal(elements['#bpBrand0'].value,'p');assert.equal(elements['#bpBrand1'].value,'v');assert.equal(pickers.at(-1).filter.brandId(),'v');
+ elements['#bpBrand0'].value='v';elements['#bpBrand0'].onchange();assert.equal(lines[0].sku,'');assert.equal(lines[1].sku,rows[1].sku);assert.equal(lines[1].quantity,2);assert.equal(changed,1);assert.equal(pickers.at(-1).filter.brandId(),'v');
  pickers.at(-1).select(rows[1]);assert.equal(lines[0].sku,rows[1].sku);assert.equal(lines[0].brandId,'v');
 });
 test('kartu barang memakai filter brand sendiri dan mempertahankan qty barang lainnya',async()=>{
  const {context:c,elements}=ui(true),rows=[{sku:'PRD000003-001',brandId:'p',brandName:'Purbasari',displayName:'Body Serum',gtin:'8999225912415'},{sku:'PRD000011-001',brandId:'v',brandName:'Viva',displayName:'Air Mawar',gtin:'8992796011501'}],lines=rows.map(r=>({sku:r.sku,quantity:2})),pickers=[];let changes=0;
  c.SkuPicker={load:()=>Promise.resolve(rows)};c.skuCombo=(host,k,select,placeholder,value,filter)=>pickers.push({select,filter});
  c.packageLines({innerHTML:''},{prefix:'sv',reviewCards:true,lines,type:'bundle',writable:true,changed:()=>changes++,remove:()=>{}});await new Promise(setImmediate);
- assert.equal(elements['#svBrand0'].value,'p');assert.equal(elements['#svBrand1'].value,'v');assert.equal(pickers.at(-1).filter.brandId,'v');
+ assert.equal(elements['#svBrand0'].value,'p');assert.equal(elements['#svBrand1'].value,'v');assert.equal(pickers.at(-1).filter.brandId(),'v');
  elements['#svBrand0'].value='v';elements['#svBrand0'].onchange();assert.equal(lines[0].sku,'');assert.equal(lines[1].sku,rows[1].sku);assert.equal(lines[1].quantity,2);assert.equal(changes,1);pickers.at(-1).select(rows[1]);assert.equal(lines[0].brandId,'v');assert.match(elements['#svMeta0'].innerHTML,/8992796011501/);
- c.packageLines({innerHTML:''},{prefix:'sv',reviewCards:true,pickerRows:rows,brandId:'p',lines:[lines[0]],type:'single',writable:true,changed:()=>{},remove:()=>{}});elements['#svBrand0'].value='';elements['#svBrand0'].onchange();assert.equal(pickers.at(-1).filter.brandId,'','Semua brand tidak dikunci kembali oleh tebakan brand dari judul');
+ c.packageLines({innerHTML:''},{prefix:'sv',reviewCards:true,pickerRows:rows,brandId:'p',lines:[lines[0]],type:'single',writable:true,changed:()=>{},remove:()=>{}});elements['#svBrand0'].value='';elements['#svBrand0'].onchange();assert.equal(pickers.at(-1).filter.brandId(),'','Semua brand tidak dikunci kembali oleh tebakan brand dari judul');
 });
 test('preview ringkas tetap memakai aturan ekspor single, variasi, parent gabungan, dan paket baru',()=>{
  const {context:c}=ui(),target={sku:'MP000033',kind:'multipack',parentSku:'PRD000011',gtin:'',active:true},row={parentSku:'LAMA',sellerSku:'LAMA',gtin:''};

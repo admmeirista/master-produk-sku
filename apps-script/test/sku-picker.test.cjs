@@ -18,3 +18,11 @@ test('cache SKU menggabungkan permintaan, bertahan saat review disetujui, dan ti
  const a=c.SkuPicker.load(),b=c.SkuPicker.load();assert.equal(calls,1);resolve({rows:[{sku:'one'}]});await Promise.all([a,b]);assert.equal((await c.SkuPicker.load())[0].sku,'one');assert.equal(calls,1);
  c.SkuPicker.clear();const old=c.SkuPicker.load(),resolveOld=resolve;key='b';const newer=c.SkuPicker.load();resolve({rows:[{sku:'two'}]});await newer;resolveOld({rows:[{sku:'late'}]});assert.equal((await old).length,0);assert.equal((await c.SkuPicker.load())[0].sku,'two');assert.equal(calls,3);
 });
+test('scanner GTIN memakai kode lengkap dan menerima padding EAN serta prefix scanner tanpa tertahan brand lama',()=>{
+ const c={};vm.runInNewContext(fs.readFileSync('apps-script/src/SkuPicker.html','utf8').replace(/^<script>\s*/,'').replace(/<\/script>\s*$/,''),c);
+ const rows=[{sku:'A',brandId:'a',gtin:'8998824552268'},{sku:'B',brandId:'b',gtin:'8998824552800'},{sku:'C',brandId:'a',displayName:'Produk 8998824552800 palsu di judul',gtin:'8998824552299'}];
+ for(const q of ['8998824552800\r\n','08998824552800',']E08998824552800','(01)08998824552800'])assert.equal(c.SkuPicker.filter(rows,q,'a')[0].sku,'B');
+ assert.equal(c.SkuPicker.filter(rows,'8998824552801','').length,0);
+ assert.equal(c.SkuPicker.filter(rows,'8998824552800','').length,1,'barcode in a product title must not count as a barcode match');
+ const duplicated=rows.concat({sku:'D',gtin:'08998824552800'});assert.equal(c.SkuPicker.filter(duplicated,'8998824552800','a').length,2,'keep duplicate barcode matches visible for manual inspection');
+});

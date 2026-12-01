@@ -6,7 +6,9 @@ function skuCombo(host, kinds, onChange, placeholder, value, filters) {
   return combo(host, {
     value: value || null, placeholder: placeholder || 'Cari SKU, nama, atau barcode…',
     preserveQuery:true,query:filters&&filters.query||'',onQuery:filters&&filters.onQuery,
-    load: function (q) { return kinds&&kinds.length===1&&kinds[0]==='variant'?SkuPicker.search(q,filters&&filters.brandId):api('sku.search', { q: q, kinds: kinds }, { quiet: true, silent: true }); },
+    load: function (q) { var brand=filters&&(typeof filters.brandId==='function'?filters.brandId():filters.brandId);return kinds&&kinds.length===1&&kinds[0]==='variant'?SkuPicker.search(q,brand):api('sku.search', { q: q, kinds: kinds }, { quiet: true, silent: true }); },
+    enterChoice:function(items,q,active){if(kinds&&kinds.length===1&&kinds[0]==='variant'&&SkuPicker.barcodeKey(q)){var exact=items.filter(function(it){return SkuPicker.barcodeMatches(it,q);});return exact.length===1?exact[0]:null;}return items[active]||null;},
+    strictEnter:function(q){return kinds&&kinds.length===1&&kinds[0]==='variant'&&!!SkuPicker.barcodeKey(q);},
     label: function (it) { return it.sku + ' — ' + it.displayName; }, sub: function (it) { return (it.kind === 'bundle' ? 'Paket' : it.kind === 'pack' ? 'Kemasan' : 'SKU produk') + (it.barcode ? ' · ' + it.barcode : ''); },
     empty: 'Tidak ada SKU aktif yang cocok', onChange: onChange
   });
