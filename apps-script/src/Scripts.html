@@ -298,8 +298,9 @@ function pager(d, onPage) {
 }
 
 /* ───────── progress global, toast, modal (sama dengan FMS) ───────── */
-var Net = { pending: 0 };
+var Net = { pending: 0, inflight: 0 };
 function netStart(quiet) {
+  Net.inflight++;
   if (quiet) return;
   Net.pending++;
   var b = document.getElementById('topbar');
@@ -307,6 +308,7 @@ function netStart(quiet) {
   b.className = ''; void b.offsetWidth; b.className = 'on';
 }
 function netEnd(quiet) {
+  Net.inflight = Math.max(0, Net.inflight - 1);
   if (quiet) return;
   Net.pending = Math.max(0, Net.pending - 1);
   var b = document.getElementById('topbar');
