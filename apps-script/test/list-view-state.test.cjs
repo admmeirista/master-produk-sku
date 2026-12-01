@@ -35,7 +35,7 @@ for(const page of ['products','bundles'])test(page+': pencarian/filter pulih set
 test('Shopee: hasil pencarian dan status tetap terfilter setelah pindah menu',async()=>{
  const {c}=session(),nodes={},node=s=>nodes[s]||=({value:'',innerHTML:'',isConnected:true,setAttribute(){},classList:{toggle(){}}}),rows=[{id:'v',name:'Viva Air Mawar',status:'approved',target:{sku:'MP000033',active:true}},{id:'p',name:'Pixy',status:'approved',target:{sku:'MP000208',active:true}}];
  Object.assign(c,{Pages:{},Store:{get:()=>null,set(){}},can:()=>true,fmtNum:String,esc:v=>String(v||''),icon:()=>'',pageHead:()=>'',loadingBox:()=>'',pager:()=>'',emptyBox:()=>'',errBox:String,debounce:f=>f,toast:()=>{},FastReadCache:{put(){},key:()=>''},$:s=>node(s),$$:()=>[],fastRead:(a,f,render)=>{render({rows,summary:{all:2,approved:2}});return Promise.resolve();},api:()=>Promise.resolve([])});
- for(const n of ['InfoTables','Shopee','ShopeeWorkflow','ShopeeSelection','ShopeeBatch','ShopeeWorkspace'])vm.runInNewContext(source(n),c);
+ for(const n of ['PackageForm','InfoTables','Shopee','ShopeeWorkflow','ShopeeSelection','ShopeeBatch','ShopeeWorkspace'])vm.runInNewContext(source(n),c);
  const flush=()=>new Promise(setImmediate);c.Pages.mapping({isConnected:true},{});await flush();
  nodes['#slSearch'].value='Viva';nodes['#slSearch'].oninput({target:nodes['#slSearch']});nodes['#slStatus'].value='approved';nodes['#slStatus'].onchange({target:nodes['#slStatus']});await flush();
  c.App.onLeave();c.App.page='products';c.App.page='mapping';c.Pages.mapping({isConnected:true},{});await flush();

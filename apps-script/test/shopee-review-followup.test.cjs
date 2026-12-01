@@ -1,12 +1,12 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),{createGas}=require('./harness.cjs');
-function helpers(){const c={};vm.runInNewContext(fs.readFileSync('apps-script/src/ShopeeReviewHelpers.html','utf8').replace(/^<script>\s*/,'').replace(/<\/script>\s*$/,''),c);return c;}
+function helpers(){const c={};vm.runInNewContext(fs.readFileSync('apps-script/src/PackageForm.html','utf8').replace(/^<script>\s*/,'').replace(/<\/script>\s*$/,''),c);vm.runInNewContext(fs.readFileSync('apps-script/src/ShopeeReviewHelpers.html','utf8').replace(/^<script>\s*/,'').replace(/<\/script>\s*$/,''),c);return c;}
 const rows=[{sku:'PRD000001-001',brandId:'p',brandName:'Purbasari',displayName:'Gluta Hya 180 ml',productName:'Gluta Hya',variationName:'180 ml',parentSku:'PRD000001',gtin:'8991'},{sku:'PRD000002-001',brandId:'v',brandName:'Viva',displayName:'Air Mawar 100 ml',parentSku:'PRD000002',variationName:'100 ml'},{sku:'PRD000003-001',brandId:'y',brandName:'Y.O.U',displayName:'Amino Wash'}];
 test('brand otomatis mengikuti SKU, lalu judul listing; produk berikutnya tidak mewarisi brand keliru',()=>{
  const c=helpers();assert.equal(c.shopeeAutoBrand(rows,{name:'Purbasari Gluta Hya'},[]),'p');assert.equal(c.shopeeAutoBrand(rows,{name:'Viva Air Mawar'},[]),'v');assert.equal(c.shopeeAutoBrand(rows,{name:'YOU Amino Wash'},[]),'y');assert.equal(c.shopeeAutoBrand(rows,{name:'Revival serum'},[]),'');assert.equal(c.shopeeAutoBrand(rows,{name:'Purbasari + Viva'},[]),'');assert.equal(c.shopeeAutoBrand(rows,{name:'Viva'},[{sku:rows[0].sku}]),'p');assert.equal(c.shopeeAutoBrand(rows,{name:'Purbasari'},[{sku:rows[0].sku},{sku:rows[1].sku}]),'');
 });
 test('pilihan SKU langsung menghasilkan pratinjau; paket belum dibuat tidak memakai GTIN/nomor SKU komponennya',()=>{
  const c=helpers(),single=c.shopeeSelectionPreview('single',[{sku:rows[0].sku,quantity:1}],rows);assert.equal(single.parentSku,'PRD000001');assert.equal(single.gtin,'8991');assert.equal(single.sku,rows[0].sku);
- const bd=c.shopeeSelectionPreview('bundle',[{sku:rows[0].sku,quantity:1},{sku:rows[1].sku,quantity:2}],rows);assert.match(bd.productName,/2 × Air Mawar/);assert.match(bd.sku,/Belum ditentukan/);assert.equal(bd.gtin,'');assert.equal(bd.components.length,2);assert.equal(bd.parentSku,'Beberapa parent');
+ const bd=c.shopeeSelectionPreview('bundle',[{sku:rows[0].sku,quantity:1},{sku:rows[1].sku,quantity:2}],rows);assert.match(bd.productName,/\[2 Pcs\] Air Mawar/);assert.match(bd.sku,/Belum ditentukan/);assert.equal(bd.gtin,'');assert.equal(bd.components.length,2);assert.equal(bd.parentSku,'Beberapa parent');
  const partial=c.shopeeSelectionPreview('bundle',[{sku:rows[0].sku,quantity:1},{sku:'',quantity:1}],rows);assert.match(partial.productName,/Gluta Hya/);
 });
 test('validasi target terbatas menghasilkan signature/BOM identik tanpa menghitung seluruh katalog',()=>{

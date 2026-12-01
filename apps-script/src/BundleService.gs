@@ -22,7 +22,7 @@ function bundleAllocateSku_(type) {
   if(!Number.isSafeInteger(number)||number<1||number>999999)throw new AppError('Nomor '+prefix+' enam digit sudah penuh.');
   return padCode_(prefix,number);
 }
-function bundleListCached_(f){const key='bli4:'+dataVersion_();let rows=cacheGetBig_(key);if(!rows){rows=bundleListRows_();cachePutBig_(key,rows);}return bundleFilterRows_(rows,f);}
+function bundleListCached_(f){const key='bli5:'+dataVersion_();let rows=cacheGetBig_(key);if(!rows){rows=bundleListRows_();cachePutBig_(key,rows);}return bundleFilterRows_(rows,f);}
 
 /** Build the joins once, rather than scan every component and barcode for every package. */
 function bundleViewContext_(){
@@ -40,10 +40,10 @@ function bundleView_(b, ctx) {
     .map((c) => {
       const v = ctx.variants[c.VariantID] || {};
       const p = ctx.products[v.ProductID] || {};
-      return { id: c.ComponentID, variantId: c.VariantID, productId: v.ProductID, brandId:p.BrandID||'',brandName:(ctx.brands[p.BrandID]||{}).BrandName||'', parentSku:p.ProductCode||'', sku: v.SKU, name: cleanText((p.ProductName || '') + (v.IsDefault ? '' : ' ' + (v.VariantName || ''))), quantity: c.Quantity, selectable: c.Selectable, skuStatus: v.Status === STATUS.ACTIVE && p.Status === STATUS.ACTIVE ? STATUS.ACTIVE : v.Status !== STATUS.ACTIVE ? v.Status : p.Status, baseUnit: p.BaseUnit };
+      return { id: c.ComponentID, variantId: c.VariantID, productId: v.ProductID, brandId:p.BrandID||'',brandName:(ctx.brands[p.BrandID]||{}).BrandName||'', imageUrl:v.ImageUrl||p.ImageUrl||'', parentSku:p.ProductCode||'', sku: v.SKU, name: cleanText((p.ProductName || '') + (v.IsDefault ? '' : ' ' + (v.VariantName || ''))), quantity: c.Quantity, selectable: c.Selectable, skuStatus: v.Status === STATUS.ACTIVE && p.Status === STATUS.ACTIVE ? STATUS.ACTIVE : v.Status !== STATUS.ACTIVE ? v.Status : p.Status, baseUnit: p.BaseUnit };
     });
   const bc = ctx.barcodes ? ctx.barcodes[b.BundleID] : db_('VARIANT_BARCODES').find((x) => x.BundleID === b.BundleID && x.Status === 'ACTIVE');
-  return { id: b.BundleID, sku: b.BundleSKU, type: b.BundleType, typeLabel: BUNDLE_TYPES[b.BundleType], name: b.BundleName, stockMode: b.StockMode, stockable: b.Stockable === 'STOCKABLE', pickQuantity: b.PickQuantity, status: b.Status, description: b.Description || '', version: b.Version, barcode: bc ? bc.Code : '', barcodeType: bc ? bc.BarcodeType : '', components: comps, createdAt: b.CreatedAt, updatedAt: b.UpdatedAt };
+  return { imageUrl:b.ImageUrl||(b.BundleType==='MULTIPACK'&&comps[0]?comps[0].imageUrl:'')||'', id: b.BundleID, sku: b.BundleSKU, type: b.BundleType, typeLabel: BUNDLE_TYPES[b.BundleType], name: b.BundleName, stockMode: b.StockMode, stockable: b.Stockable === 'STOCKABLE', pickQuantity: b.PickQuantity, status: b.Status, description: b.Description || '', version: b.Version, barcode: bc ? bc.Code : '', barcodeType: bc ? bc.BarcodeType : '', components: comps, createdAt: b.CreatedAt, updatedAt: b.UpdatedAt };
 }
 
 function bundleListRows_(){

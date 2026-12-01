@@ -30,6 +30,7 @@ function shopeeCatalog_(onlySkus, lightweight) {
     const p = P[v.ProductID]; if (!p || !v.SKU || v.Status === STATUS.DELETED || p.Status === STATUS.DELETED) return;
     const active = v.Status === STATUS.ACTIVE && p.Status === STATUS.ACTIVE;
     const t = { sku: v.SKU, brandId:p.BrandID||'',brandName:(B[p.BrandID]||{}).BrandName||'', kind: 'single', name: variantDisplayName_(v) || cleanText((B[p.BrandID] || {}).BrandName + ' ' + p.ProductName + ' ' + (v.IsDefault ? '' : v.VariantName)), parentSku: p.ProductCode, gtin: v.GTIN || '', internalBarcode: v.InternalBarcode || '', active, productId: p.ProductID, variantId: v.VariantID, bundleId: '', unit: v.BaseUnit || p.BaseUnit, components: [{ sku: v.SKU, quantity: 1, name: variantDisplayName_(v), gtin: v.GTIN || '' }] };
+    t.imageUrl=v.ImageUrl||p.ImageUrl||'';
     t.productName = p.ProductName || t.name;
     t.variationName = v.IsDefault ? '' : v.VariantName || '';
     if(!lightweight)t.signature = shopeeSignature_([t.sku, t.name, t.gtin, t.active, t.components]); bySku[t.sku] = byId[v.VariantID] = t;
@@ -41,6 +42,7 @@ function shopeeCatalog_(onlySkus, lightweight) {
     const raw = comps[b.BundleID] || [], cs = raw.map((c) => ({ sku: (byId[c.VariantID] || {}).sku || '', quantity: Number(c.Quantity), name: (byId[c.VariantID] || {}).name || 'SKU komponen tidak ditemukan', gtin: (byId[c.VariantID] || {}).gtin || '' }));
     const parents = Array.from(new Set(raw.map((c) => (byId[c.VariantID] || {}).parentSku).filter(Boolean)));
     const t = { sku: b.BundleSKU, kind: b.BundleType === 'MULTIPACK' ? 'multipack' : 'bundle', status: b.Status, name: b.BundleName, parentSku: parents.length === 1 ? parents[0] : '', gtin: bundleCodes[b.BundleID] || '', internalBarcode: bundleInternal[b.BundleID] || '', active: b.Status === STATUS.ACTIVE && raw.length > 0 && raw.every((c) => byId[c.VariantID] && byId[c.VariantID].active), productId: '', variantId: '', bundleId: b.BundleID, unit: 'PAKET', bundleType: b.BundleType, components: cs };
+    t.imageUrl=b.ImageUrl||(b.BundleType==='MULTIPACK'&&raw[0]&&byId[raw[0].VariantID]?byId[raw[0].VariantID].imageUrl:'')||'';
     t.productName = b.BundleName;
     t.variationName = Array.from(new Set(raw.map((c) => (byId[c.VariantID] || {}).variationName).filter(Boolean))).join(' + ');
     t.signature = shopeeSignature_([t.sku, t.name, t.gtin, t.active, b.BundleType, cs].concat(t.internalBarcode ? [t.internalBarcode] : [])); bySku[t.sku] = t;
@@ -82,7 +84,7 @@ function shopeeDisplayStatus_(r, catalog) {
 }
 function shopeeList_(f) {
   const salesProfile=shopeeSalesProfile_();
-  const cacheKey = 'sl8:' + (salesProfile?salesProfile.id:'all') + ':' + dataVersion_() + ':' + shopeeSignature_(f || {});
+  const cacheKey = 'sl9:' + (salesProfile?salesProfile.id:'all') + ':' + dataVersion_() + ':' + shopeeSignature_(f || {});
   const cached = cacheGetBig_(cacheKey); if (cached) return cached;
   f = f || {}; const catalog = shopeeCatalog_(), q = String(f.search || '').toLowerCase(), summary = { all: 0, unmapped: 0, suggested: 0, needs_review: 0, approved: 0, mismatch: 0, ignored: 0 }, stores = new Set();
   let batchKeys=null,batchStore='';
