@@ -53,12 +53,12 @@ Pages.bundles = function (main, arg) {
   var f = ListViewState.restore('bundle-list',{ search: '', type: '', status: '', page: 1,pageSize:50,viewSchema:3 },arg), listSequence=0,lastData=null;f.pageSize=50;
   box.innerHTML = '<div class="filters"><div class="search">' + icon('search') + '<input class="in" id="bq" placeholder="Cari kode paket, nama, isi…"></div><select class="in" id="bt"><option value="">Semua jenis</option><option value="MULTIPACK">Paket Produk Sama</option><option value="MIXED">Paket Kombinasi</option></select><select class="in" id="bs"><option value="">Aktif & draft</option><option value="ACTIVE">Aktif</option><option value="INACTIVE">Nonaktif</option><option value="DISCONTINUED">Discontinued</option><option value="all">Semua</option></select></div><div id="bl"></div>';
   $('#bq',box).value=f.search;$('#bt',box).value=f.type;$('#bs',box).value=f.status;App.onLeave=function(){ListViewState.capture('bundle-list',f,$('#bq',box));listActive=false;};
-  function render(d){var bl=$('#bl',box);lastData=d;bl.innerHTML=bundleRowsHtml(d)+pager(d,function(p){f.page=p;load();});
-    $$('[data-e]',bl).forEach(function(button){button.onclick=function(){var id=button.getAttribute('data-e');bundleEditor(id,load,d.rows.find(function(b){return b.id===id;}));};});}
+  function render(d){var bl=$('#bl',box),viewKey=JSON.stringify(f),oldWrap=$('.info-table-wrap',bl),oldTop=bl.infoViewKey===viewKey&&oldWrap?oldWrap.scrollTop:0;bl.infoViewKey=viewKey;lastData=d;bl.innerHTML=bundleRowsHtml(d)+pager(d,function(p){f.page=p;load();});
+    var nextWrap=$('.info-table-wrap',bl);if(nextWrap)nextWrap.scrollTop=oldTop;bindInfoRows(bl,d.rows,infoPackageDetail,function(b){bundleEditor(b.id,load,b);});}
   var load = function (saved) {
     if(!listActive)return;ListViewState.save('bundle-list',f);var mine=++listSequence, bl = $('#bl', box);
     if(saved&&saved.id&&lastData){var scroll=$('.package-table',bl),top=scroll?scroll.scrollTop:0;render(Object.assign({},lastData,{rows:lastData.rows.map(function(b){return b.id===saved.id?saved:b;})}));scroll=$('.package-table',bl);if(scroll)scroll.scrollTop=top;}
-    if(!lastData)bl.innerHTML=loadingBox();bl.setAttribute('aria-busy','true');
+    if(!lastData)bl.innerHTML=infoLoadingTable(['Nama paket','SKU Paket / barcode','Komposisi','Status','Aksi']);bl.setAttribute('aria-busy','true');
     fastRead('bundle.list', f, function (d) {
       if(!listActive||mine!==listSequence||!bl.isConnected)return;
       render(d);

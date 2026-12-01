@@ -186,16 +186,16 @@ Pages.dashboard = function (main) {
 Pages.products = function (main, arg) {
   arg = arg || {};
   var autoOpen = false, listActive=true;
-  var f = ListViewState.restore('products',{ search: '', brandId: '', categoryId: '', status: 'ACTIVE', completeness: '', page: 1, pageSize:50, sort: 'updatedAt', dir: 'desc', brandName:'',categoryName:'' });
+  var f = ListViewState.restore('products',{ search: '', brandId: '', categoryId: '', status: 'ACTIVE', completeness: '', page: 1, pageSize:50, sort: 'updatedAt', dir: 'desc', view:'skus', brandName:'',categoryName:'' });
   f.pageSize=50;
   main.innerHTML = pageHead('Katalog', 'Produk', (can('export.run') ? '<button class="btn" id="ex">' + icon('download') + 'Ekspor</button>' : '') + (can('product.write') ? '<button class="btn pri" id="np">' + icon('plus') + 'Tambah produk</button>' : '')) +
     '<div class="filters"><div class="search has-cam">' + icon('search') + '<input class="in" id="fq" placeholder="Cari / scan GTIN, Kode SKU, Kode Produk, nama…" spellcheck="false">' + camBtn('Scan barcode pakai kamera HP') + '</div><div id="fb" style="width:190px"></div><div id="fc" style="width:190px"></div>' +
-    '<select class="in" id="fs"><option value="ACTIVE">Aktif</option><option value="DRAFT">Draft</option><option value="INACTIVE">Nonaktif</option><option value="DISCONTINUED">Discontinued</option><option value="ARCHIVED">Diarsipkan</option><option value="all">Semua status</option></select>' +
+    '<select class="in" id="fv" aria-label="Tampilan daftar produk"><option value="skus">SKU Barang</option><option value="parents">Parent Produk</option></select><select class="in" id="fs"><option value="ACTIVE">Aktif</option><option value="DRAFT">Draft</option><option value="INACTIVE">Nonaktif</option><option value="DISCONTINUED">Discontinued</option><option value="ARCHIVED">Diarsipkan</option><option value="all">Semua status</option></select>' +
     '<select class="in" id="fk" title="Kelengkapan data"><option value="">Semua kelengkapan</option><option value="enrich">Perlu dilengkapi</option><option value="incomplete">Tanpa GTIN / barcode</option><option value="nophoto">Tanpa foto</option><option value="noweight">Tanpa berat</option><option value="complete">Data lengkap</option></select></div><div id="pl"></div>';
   masterTabs(main, 'products');
   // Cari SKU: ketik / scanner USB / kamera HP → pencarian (GTIN, barcode internal, Kode SKU, Kode Produk, nama)
   var fq = $('#fq', main);
-  fq.value=f.search;$('#fs',main).value=f.status;$('#fk',main).value=f.completeness;
+  fq.value=f.search;$('#fv',main).value=f.view;$('#fs',main).value=f.status;$('#fk',main).value=f.completeness;
   App.onLeave=function(){ListViewState.capture('products',f,fq);listActive=false;};
   if (arg.search) { f.page=1;fq.value = arg.search; f.search = arg.search; f.status = 'all'; $('#fs', main).value = 'all'; autoOpen = true; }
   if (arg.completeness) { f.completeness = arg.completeness; $('#fk', main).value = arg.completeness; }
@@ -238,6 +238,7 @@ Pages.products = function (main, arg) {
   };
   var render = function (d) {
     var box = $('#pl', main), w = can('product.write');
+    if(d.view==='skus'){var viewKey=JSON.stringify(f),oldWrap=$('.info-table-wrap',box),oldTop=box.infoViewKey===viewKey&&oldWrap?oldWrap.scrollTop:0;box.infoViewKey=viewKey;if(!d.rows.length){box.innerHTML='<div class="tablewrap">'+emptyBox('Tidak ada SKU barang','Ubah pencarian atau filter untuk melihat barang lainnya.')+'</div>';return;}box.innerHTML=infoVariantRows(d)+pager(d,function(p){f.page=p;load();});var nextWrap=$('.info-table-wrap',box);if(nextWrap)nextWrap.scrollTop=oldTop;bindInfoRows(box,d.rows,infoVariantDetail,function(v){skuDetail(v.productId,v.id,v);},function(v){App.go('register',{productId:v.productId});});if(autoOpen&&d.rows.length===1){var detail=$('[data-info-detail]',box);if(detail)detail.click();}autoOpen=false;return;}
     if (!d.rows.length) { box.innerHTML = '<div class="tablewrap">' + emptyBox('Tidak ada produk', f.search ? 'Coba kata kunci lain, atau scan barcodenya dengan ikon kamera di kolom cari.' : 'Produk yang disimpan langsung muncul di sini.') + '</div>'; return; }
     var nm = function (r) { return r.displayName || withBrand(r.brandName, r.name); };
     if (d.skus && d.skus.length) return renderSkuHits(box, d.skus);
@@ -269,18 +270,19 @@ Pages.products = function (main, arg) {
     autoOpen = false;
   };
   // Daftar dari cache browser tampil seketika; data terbaru diambil di belakang lalu menggantikan bila berubah.
-  var seq = 0;
+  var seq = 0,lastList=null;
   var load = function () {
     if(!listActive)return;ListViewState.save('products',f);var box = $('#pl', main), my = ++seq, key = JSON.stringify(f), hit = ProductCache.get(key), generation=FastReadCache.generation;
-    if (hit) render(hit); else box.innerHTML = loadingBox();
+    if (hit){render(hit);lastList=hit;}else if(!lastList)box.innerHTML=infoLoadingTable(['Produk & variasi','SKU Barang','GTIN / barcode','Status','Aksi']);box.setAttribute('aria-busy','true');
     fastRead('product.list', f, function (d) {
       if (!listActive || my !== seq || generation!==FastReadCache.generation || !$('#pl', main)) return;
       var same = hit && JSON.stringify(hit) === JSON.stringify(d);
       if (!same) render(d);
-      hit=d;
-    }).catch(function (e) { if (!hit) box.innerHTML = errBox(e.message); });
+      hit=d;lastList=d;
+    }).catch(function(e){if(!lastList)box.innerHTML=errBox(e.message);else toast(e.message,'err');}).finally(function(){if(my===seq)box.setAttribute('aria-busy','false');});
   };
   $('#fq', main).oninput = debounce(function (e) { f.search = e.target.value; f.page = 1; load(); }, 300);
+  $('#fv',main).onchange=function(){f.view=this.value;f.page=1;load();};
   $('#fs', main).onchange = function (e) { f.status = e.target.value; f.page = 1; load(); };
   $('#fk', main).onchange = function (e) { f.completeness = e.target.value; f.page = 1; load(); };
   refCombo($('#fb', main), 'brand', f.brandId?{id:f.brandId,name:f.brandName}:null, function (it) { f.brandId = it ? it.id : '';f.brandName=it?it.name:''; f.page = 1; load(); }, 'Semua brand', true);

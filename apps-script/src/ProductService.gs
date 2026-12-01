@@ -107,7 +107,7 @@ function productAuditSummary_(d) {
  * server tambahan.
  */
 function productIndex_() {
-  const key = 'dir4:' + dataVersion_();
+  const key = 'dir5:' + dataVersion_();
   const cached = cacheGetBig_(key);
   if (cached) return cached;
   const brands = indexBy_(db_('MASTER_BRANDS').rows(), 'BrandID');
@@ -128,7 +128,7 @@ function productIndex_() {
     .forEach((v) => {
       const s = st(v.ProductID);
       if (v.Status !== STATUS.DELETED) {
-        s.v.push({ id: v.VariantID, sku: v.SKU, name: variantDisplayName_(v), gtin: v.GTIN || '', internal: v.InternalBarcode || '', status: v.Status, img: v.ImageUrl || '', fid: v.ImageFileId || '', ps: v.PhotoStatus || '', pn: v.PhotoNote || '', pa: v.PhotoAssignee || '', pb: v.PhotoBy || '', pt: v.PhotoAt || '', attrs: (Array.isArray(v.VariantAttributes) ? v.VariantAttributes : []).map((a) => [a.name, a.value]) });
+        s.v.push({ id: v.VariantID, sku: v.SKU, name: variantDisplayName_(v), gtin: v.GTIN || '', internal: v.InternalBarcode || '', status: v.Status, hasWeight:!!weighed[v.VariantID+'|'+(v.BaseUnit||baseOf[v.ProductID]||'PCS')], img: v.ImageUrl || '', fid: v.ImageFileId || '', ps: v.PhotoStatus || '', pn: v.PhotoNote || '', pa: v.PhotoAssignee || '', pb: v.PhotoBy || '', pt: v.PhotoAt || '', attrs: (Array.isArray(v.VariantAttributes) ? v.VariantAttributes : []).map((a) => [a.name, a.value]) });
         if (!s.img && v.ImageUrl) s.img = v.ImageUrl;
       }
       s.variants++;
@@ -154,7 +154,7 @@ function productIndex_() {
     .forEach((b) => b.ProductID && (st(b.ProductID).text += ' ' + b.Code));
   db_('EXTERNAL_SKU_MAPPINGS')
     .rows()
-    .forEach((m) => m.ProductID && m.IsActive && (st(m.ProductID).text += ' ' + m.ExternalSku));
+    .forEach((m) => {if(m.ProductID&&m.IsActive){const s=st(m.ProductID);s.text+=' '+m.ExternalSku;const v=s.v.find(v=>v.id===m.VariantID||v.sku===m.InternalSku);if(v)(v.aliases||(v.aliases=[])).push(m.ExternalSku);}});
   const rows = db_('MASTER_PRODUCTS')
     .filter((p) => p.Status !== STATUS.DELETED)
     .map((p) => {
@@ -174,6 +174,7 @@ function productIndex_() {
         name: p.ProductName,
         displayName: buildSkuName(b.BrandName || '', p.ProductName, [], []),
         img: p.ImageUrl || s.img,
+        parentImg:p.ImageUrl||'',
         v: s.v,
         baseUnit: p.BaseUnit,
         hasVariants: p.HasVariants,
@@ -206,6 +207,7 @@ function productListCached_(f) {
 }
 function productList_(f) {
   f = f || {};
+  if(f.view==='skus')return productSkuList_(f);
   const q = cleanText(f.search);
   const qn = normalizeName(q).toUpperCase();
   const qu = q.toUpperCase();
@@ -248,6 +250,26 @@ function productList_(f) {
     return o;
   });
   return page;
+}
+
+/** SKU-level pagination: filters apply to the actual item, not all siblings of a matching parent. */
+function productSkuList_(f){
+  const q=normalizeName(cleanText(f.search)).toUpperCase(),raw=cleanText(f.search).toUpperCase(),rows=[];
+  productIndex_().forEach(p=>{
+    if(f.brandId&&p.brandId!==f.brandId||f.categoryId&&p.categoryId!==f.categoryId)return;
+    (p.v||[]).forEach(v=>{
+      const status=p.status===STATUS.ACTIVE?v.status:p.status;
+      if(f.status&&f.status!=='all'&&status!==f.status)return;
+      const text=[p.productCode,p.legacyCode,p.brandName,p.name,v.name,v.sku,v.gtin,v.internal,(v.attrs||[]).map(a=>a.join(' ')).join(' '),(v.aliases||[]).join(' ')].join(' ');
+      if(raw&&text.toUpperCase().indexOf(raw)<0&&normalizeName(text).toUpperCase().indexOf(q)<0)return;
+      const needs=[];if(!v.gtin&&!v.internal)needs.push('GTIN');if(!v.img&&!p.parentImg)needs.push('Foto');if(!v.hasWeight)needs.push('Berat');
+      if(f.completeness==='incomplete'&&(v.gtin||v.internal)||f.completeness==='nophoto'&&needs.indexOf('Foto')<0||f.completeness==='noweight'&&needs.indexOf('Berat')<0||f.completeness==='enrich'&&!needs.length||f.completeness==='complete'&&needs.length||f.completeness==='barcode'&&!v.gtin&&!v.internal)return;
+      rows.push(Object.assign({},v,{status,productId:p.id,productCode:p.productCode,productName:p.displayName,brandId:p.brandId,brandName:p.brandName,categoryName:p.categoryName,baseUnit:p.baseUnit,updatedAt:p.updatedAt,needs,img:v.img||p.parentImg,productNoNum:p.productNoNum}));
+    });
+  });
+  const key={name:'name',brand:'brandName',productNo:'productNoNum',sku:'sku'}[f.sort]||'updatedAt',dir=f.dir==='asc'?1:-1;
+  rows.sort((a,b)=>((a[key]>b[key]?1:a[key]<b[key]?-1:0)||String(a.sku).localeCompare(String(b.sku)))*dir);
+  const page=paginate_(rows,f.page,Math.min(Number(f.pageSize)||50,50));page.view='skus';return page;
 }
 
 /**
