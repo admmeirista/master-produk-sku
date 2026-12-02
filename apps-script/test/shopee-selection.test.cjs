@@ -1,5 +1,12 @@
 const test=require('node:test'),assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs'),path=require('node:path');
 const {createGas}=require('./harness.cjs');
+test('both select-all controls synchronize every visible checkbox without rendering or reloading the table',()=>{
+ const source=fs.readFileSync(path.join(__dirname,'../src/ShopeeWorkflow.html'),'utf8'),nodes={},rows=['a','b'].map(id=>({checked:false,getAttribute:()=>id}));let renders=0;
+ const c={snapshot:{},main:{},SHOPEE_SELECTED:{},can:()=>true,icon:()=>'',shopeeAllSelectionState:()=>({total:3,checked:Object.keys(c.SHOPEE_SELECTED).length===3,indeterminate:Object.keys(c.SHOPEE_SELECTED).length===1}),shopeeSelectAllApproved:(s,checked)=>{c.SHOPEE_SELECTED=checked?{a:true,b:true,c:true}:{};},$:(s)=>nodes[s]||(nodes[s]={}),$$:()=>rows,render:()=>renders++,load:()=>renders++};
+ vm.runInNewContext(source.slice(source.indexOf('  function selectionInfo()'),source.indexOf('  function renderJobs()')),c);
+ const header=source.match(/var selectPage=.*?;if\(selectPage\)selectPage.onchange=function\(\)\{[^\n]+/)[0];c.box={};vm.runInNewContext(header,c);nodes['#slSelectPage'].checked=true;nodes['#slSelectPage'].onchange();assert.deepEqual(rows.map(r=>r.checked),[true,true]);assert.equal(nodes['#slExportSelected'].innerHTML,'Ekspor (3)');assert.equal(nodes['#slSelectAll'].checked,true);assert.equal(renders,0);
+ const toolbar=source.split('\n').find(line=>line.includes("if($('#slSelectAll',main))$('#slSelectAll',main).onchange="));vm.runInNewContext(toolbar,c);nodes['#slSelectAll'].checked=false;nodes['#slSelectAll'].onchange();assert.deepEqual(rows.map(r=>r.checked),[false,false]);assert.equal(nodes['#slSelectPage'].checked,false);assert.equal(renders,0);
+});
 function browser(){const c={Pages:{},esc:v=>String(v??''),fmtNum:v=>String(v)};for(const name of ['ShopeePlacement','Shopee','ShopeeWorkflow','ShopeeSelection','ShopeeBatch'])vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../src/'+name+'.html'),'utf8').replace(/^<script>\s*/,'').replace(/<\/script>\s*$/,''),c);return c;}
 test('kartu jumlah dan persentase status: total nol tidak menghasilkan NaN; pencarian tetap memakai denominator total',()=>{
  const c=browser();let html=c.shopeeStatusCards({all:10,verify:3,approved:6,unavailable:1},'approved');
