@@ -71,7 +71,7 @@ Pages.dashboard = function (main) {
   $$('[data-go]', main).forEach(function (b) { b.onclick = function () { App.go(b.getAttribute('data-go')); }; });
   // tampil seketika dari data terakhir di perangkat, lalu diperbarui di belakang layar
   var last = null;
-  try { last = Store.get('rpm_dash'); } catch (e) { last = null; }
+
   var render = function (d) {
     if (App.page !== 'dashboard' || !main.isConnected) return;
     if (isPhone()) return mobileHome(main, d); // HP: beranda berorientasi tindakan (Scan dulu)
@@ -174,12 +174,7 @@ Pages.dashboard = function (main) {
       $$('.dt', el).forEach(function (b) { b.onclick = function () { App.go('quality'); }; });
     }).catch(function () { var el = $('#dq', main); if (el) el.innerHTML = '<div class="muted">Gagal memuat.</div>'; });
   };
-  if (last) { try { render(JSON.parse(last)); } catch (e) { last = null; try { Store.del('rpm_dash'); } catch (x) {} } }
-  api('dashboard.get', {}, { quiet: true, silent: !!last }).then(function (d) {
-    var s = JSON.stringify(d);
-    try { Store.set('rpm_dash', s); } catch (e) {}
-    if (s !== last) { try { render(d); } catch (x) { console.error(x); var b = $('#db-body', main); if (b) b.innerHTML = errBox('Dashboard gagal ditampilkan: ' + x.message); } }
-  }).catch(function (e) { if (!last) $('#db-body', main).innerHTML = errBox(e.message); });
+  fastRead('dashboard.get',{},function(d){var value=JSON.stringify(d);if(value!==last){render(d);last=value;}}).catch(function(e){if(!last&&App.page==='dashboard'&&main.isConnected)$('#db-body',main).innerHTML=errBox(e.message);});
 };
 
 /* ───────── Master Produk (direktori) ───────── */
@@ -256,11 +251,11 @@ Pages.products = function (main, arg) {
       return;
     }
     var th = function (k, t, cls) { return '<th class="' + (cls || '') + '" data-sort="' + k + '" style="cursor:pointer">' + t + (f.sort === k ? (f.dir === 'asc' ? ' ↑' : ' ↓') : '') + '</th>'; };
-    box.innerHTML = '<div class="tablewrap product-table"><table class="t prod-t"><thead><tr><th class="c-exp"></th>' + th('productNo', 'SKU Parent', 'c-code') + th('name', 'Nama SKU Parent') + th('skus', 'SKU Produk', 'num c-num') + '<th class="c-bc">Kelengkapan</th><th class="c-st">Status</th><th class="c-act"></th></tr></thead><tbody>' +
+    box.innerHTML = '<div class="tablewrap product-table"><table class="t prod-t"><thead><tr><th class="c-exp"></th>' + th('productNo', 'SKU Parent', 'c-code') + th('name', 'Nama SKU Parent') + th('category','Kategori','c-category') + th('skus', 'SKU Produk', 'num c-num') + '<th class="c-bc">Kelengkapan</th><th class="c-st">Status</th><th class="c-act"></th></tr></thead><tbody>' +
       d.rows.map(function (r) {
         return '<tr data-id="' + esc(r.id) + '"' + (r.status !== 'ACTIVE' ? ' class="off"' : '') + '><td class="c-exp"><button class="exp" data-exp title="Lihat Kode SKU Produk">' + icon('chevron') + '</button></td>' +
           '<td class="sku nowrap c-code">' + esc(r.productCode) + '</td>' +
-          '<td><div class="pcell"><b>' + esc(nm(r)) + '</b><small>' + esc(r.categoryName || '') + (r.legacyCode ? ' · kode lama ' + esc(r.legacyCode) : '') + '</small></div></td>' +
+          '<td><div class="pcell"><b>' + esc(nm(r)) + '</b><small>' + (r.legacyCode ? 'Kode lama '+esc(r.legacyCode):'') + '</small></div></td><td class="c-category">'+esc(r.categoryName||'—')+'</td>' +
           '<td class="num c-num">' + r.variantCount + (r.skuCount > r.variantCount ? '<div class="muted" style="font-size:11.5px">+' + (r.skuCount - r.variantCount) + ' kms</div>' : '') + '</td>' +
           '<td class="c-bc">' + bcBadge(r) + '</td><td class="c-st">' + badge(r.status) + '</td>' +
           '<td class="c-act"><div class="ra"><button class="btn sm ghost" data-open title="Detail">' + icon('eye') + '</button>' + (w ? '<button class="btn sm ghost" data-edit title="Edit">' + icon('edit') + '</button><button class="btn sm ghost" data-dup title="Duplikat produk">' + icon('copy') + '</button><button class="btn sm ghost danger" data-delp title="Hapus produk">' + icon('trash') + '</button>' : '') + '</div></td></tr>';
@@ -414,7 +409,7 @@ function toggleDrawer(tr, r) {
   if (next && next.classList.contains('drawer')) { next.remove(); tr.classList.remove('open'); return; }
   tr.classList.add('open');
   var d = document.createElement('tr'); d.className = 'drawer';
-  d.innerHTML = '<td colspan="7"><div class="drawer-in">' + (r && r.v ? skuRowsHtml(r) : loadingBox()) + '</div></td>';
+  d.innerHTML = '<td colspan="8"><div class="drawer-in">' + (r && r.v ? skuRowsHtml(r) : loadingBox()) + '</div></td>';
   tr.parentNode.insertBefore(d, tr.nextSibling);
   $$('[data-bc]', d).forEach(function (b) { b.onclick = function (e) { e.stopPropagation(); showBarcode(b.getAttribute('data-bc')); }; });
   bindSkuPop(d, r);

@@ -5,14 +5,14 @@ function loading(){
  vm.runInNewContext(fs.readFileSync('apps-script/src/AuthLoading.html','utf8').replace(/^<script>\s*/,'').replace(/<\/script>\s*$/,''),c);
  return {c,nodes,root,main,change:()=>changed(),advance,timeout:()=>advance(12000),disconnected:()=>disconnected};
 }
-test('layar pemuatan mengunci form, mengikuti pemuatan halaman, dan membersihkan observer setelah halaman siap',()=>{
- const {c,nodes,root,main,change,advance,disconnected}=loading();c.AuthLoading.show('Memeriksa akun');assert.ok(nodes['auth-loading']);assert.equal(root.inert,true);assert.equal(root['aria-busy'],'true');c.AuthLoading.finish();assert.equal(nodes['auth-loading-message'].textContent,'Menyiapkan ruang kerja…');assert.ok(nodes['auth-loading']);main.busy=false;change();assert.ok(nodes['auth-loading']);advance(3499);assert.ok(nodes['auth-loading']);advance(1);assert.equal(nodes['auth-loading'],undefined);assert.equal(root.inert,false);assert.equal(root['aria-busy'],undefined);assert.equal(disconnected(),1);
+test('layar pemuatan mengunci form selama durasi minimum tanpa menunggu panel data sekunder',()=>{
+ const {c,nodes,root,main,advance,disconnected}=loading();c.AuthLoading.show('Memeriksa akun');assert.ok(nodes['auth-loading']);assert.equal(root.inert,true);assert.equal(root['aria-busy'],'true');c.AuthLoading.finish();assert.ok(main.busy);advance(3499);assert.ok(nodes['auth-loading']);advance(1);assert.equal(nodes['auth-loading'],undefined);assert.equal(root.inert,false);assert.equal(root['aria-busy'],undefined);assert.equal(disconnected(),0);
 });
 test('pemuatan data yang lambat tidak membuat pengguna terkunci; hide pada kegagalan selalu mengembalikan form',()=>{
  const {c,nodes,root,timeout}=loading();c.AuthLoading.show();c.AuthLoading.finish();timeout();assert.equal(nodes['auth-loading'],undefined);assert.equal(root.inert,false);c.AuthLoading.show();c.AuthLoading.hide();assert.equal(root.inert,false);assert.equal(nodes['auth-loading'],undefined);
 });
 test('durasi minimum dihitung sejak layar muncul; respons lambat tidak ditambah jeda, dan kegagalan membatalkan timer',()=>{
- const {c,nodes,main,change,advance}=loading();c.AuthLoading.show();c.AuthLoading.finish();advance(4000);main.busy=false;change();assert.equal(nodes['auth-loading'],undefined,'halaman siap setelah 4 detik langsung ditampilkan');
+ const {c,nodes,main,advance}=loading();c.AuthLoading.show();advance(4000);main.busy=false;c.AuthLoading.finish();assert.equal(nodes['auth-loading'],undefined,'halaman siap setelah 4 detik langsung ditampilkan');
  c.AuthLoading.show();main.busy=false;c.AuthLoading.finish();advance(500);c.AuthLoading.hide();assert.equal(nodes['auth-loading'],undefined,'pesan gagal tidak ditunda');c.AuthLoading.show();advance(1500);assert.ok(nodes['auth-loading'],'timer lama tidak boleh menutup percobaan berikutnya');c.AuthLoading.hide();
 });
 function login(){
@@ -45,4 +45,8 @@ test('timer sambutan yang dibatalkan tidak mengganggu pemuatan login berikutnya'
 test('tanpa sesi: tombol sambutan menjadi gerbang ke form login',()=>{
  const events=[],source=fs.readFileSync('apps-script/src/Scripts.html','utf8'),start=source.indexOf('  start: function () {',source.indexOf('var App =')),end=source.indexOf('  remember:',start);let next;
  const c={AuthLoading:{welcome:fn=>{events.push('welcome');next=fn;}},api:()=>Promise.resolve({})};vm.runInNewContext('var App={token:null,'+source.slice(start,end)+'};',c);c.App.showLogin=()=>events.push('login');c.App.start();assert.deepEqual(events,['welcome']);next();assert.deepEqual(events,['welcome','login']);
+});
+
+test('login memakai hak akses dari respons yang sudah lengkap tanpa permintaan akun kedua',async()=>{
+ const {events,requests,form}=login();form.onsubmit({preventDefault(){}});requests[0].resolve({token:'local-test',user:{id:'u'},permissions:['product.read']});await flush();assert.equal(requests.length,1);assert.deepEqual(events,['show','account','remember','enter','finish']);
 });

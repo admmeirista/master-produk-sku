@@ -372,18 +372,27 @@ function busy(btn, promise) {
  * Di dalam Apps Script: google.script.run.api(token, action, payload).
  * Di luar (GitHub Pages): fetch POST ke URL Web App (doPost) — window.RPM_API_URL.
  * opts: silent (tanpa toast error), quiet (tanpa progress bar). Error: { code, message, details }. */
-var FastReadCache={m:{},pending:{},generation:0,prefix:'meirista_fast_v2:',ttl:120000,
-  key:function(action,p){return this.prefix+JSON.stringify([App.me&&((App.me.user||App.me).id||(App.me.user||App.me).email),App.me&&(App.me.user||App.me).role,action,p||{}]);},
-  get:function(key){var v=this.m[key];try{if(!v)v=JSON.parse(sessionStorage.getItem(key)||'null');}catch(e){}return v&&Date.now()-v.at<this.ttl?JSON.parse(JSON.stringify(v.data)):null;},
-  put:function(key,data){var v={at:Date.now(),data:data};this.m[key]=v;var keys=Object.keys(this.m);if(keys.length>12){var old=keys[0];delete this.m[old];try{sessionStorage.removeItem(old);}catch(e){}}try{sessionStorage.setItem(key,JSON.stringify(v));}catch(e){}},
-  clear:function(){this.m={};this.pending={};this.generation++;try{for(var i=sessionStorage.length-1;i>=0;i--){var key=sessionStorage.key(i);if(key.indexOf(this.prefix)===0)sessionStorage.removeItem(key);}}catch(e){}}
+var FastReadCache={m:{},pending:{},generation:0,prefix:'meirista_fast_v3:',ttl:120000,snapshotTtl:86400000,
+  scope:function(){var me=App.me,u=me&&(me.user||me);return [u&&(u.id||u.email)||'',u&&u.role||'',me&&Array.isArray(me.permissions)?me.permissions.slice().sort():[]];},
+  key:function(action,p){return this.prefix+JSON.stringify(this.scope().concat([action,p||{}]));},
+  parts:function(key){try{return key.indexOf(this.prefix)===0?JSON.parse(key.slice(this.prefix.length)):null;}catch(e){return null;}},
+  allowed:function(key){var parts=this.parts(key);return !!App.me&&!!this.scope()[0]&&!!parts&&JSON.stringify(parts.slice(0,3))===JSON.stringify(this.scope());},
+  persistent:function(key){var parts=this.parts(key);return !!parts&&['product.list','bundle.list','shopee.workspace','dashboard.get'].indexOf(parts[3])>=0;},
+  read:function(key){if(!this.allowed(key))return null;var v=this.m[key];try{if(!v)v=JSON.parse(sessionStorage.getItem(key)||'null');}catch(e){}try{if(!v&&this.persistent(key)&&typeof localStorage!=='undefined')v=JSON.parse(localStorage.getItem(key)||'null');}catch(e){}return v&&typeof v.at==='number'?v:null;},
+  get:function(key){var v=this.read(key);return v&&Date.now()-v.at<this.ttl?JSON.parse(JSON.stringify(v.data)):null;},
+  snapshot:function(key){var v=this.persistent(key)&&this.read(key);return v&&Date.now()-v.at<this.snapshotTtl?JSON.parse(JSON.stringify(v.data)):null;},
+  persist:function(key,v){if(!this.persistent(key)||typeof localStorage==='undefined')return;try{var existing=[];for(var i=localStorage.length-1;i>=0;i--){var k=localStorage.key(i);if(k&&k.indexOf(this.prefix)===0&&k!==key){var old=JSON.parse(localStorage.getItem(k)||'null');if(!old||Date.now()-old.at>=this.snapshotTtl)localStorage.removeItem(k);else existing.push({key:k,at:old.at});}}existing.sort(function(a,b){return a.at-b.at;});while(existing.length>=8)localStorage.removeItem(existing.shift().key);var value=JSON.stringify(v);for(;;){try{localStorage.setItem(key,value);break;}catch(e){if(!existing.length)break;localStorage.removeItem(existing.shift().key);}}}catch(e){}},
+  put:function(key,data){if(!this.allowed(key))return;var v={at:Date.now(),data:data};this.m[key]=v;var keys=Object.keys(this.m);if(keys.length>12)delete this.m[keys[0]];try{sessionStorage.setItem(key,JSON.stringify(v));}catch(e){}this.persist(key,v);},
+  release:function(){this.m={};this.pending={};this.generation++;},
+  clear:function(){this.release();[typeof sessionStorage!=='undefined'?sessionStorage:null,typeof localStorage!=='undefined'?localStorage:null].forEach(function(storage){if(!storage)return;try{for(var i=storage.length-1;i>=0;i--){var key=storage.key(i);if(key&&key.indexOf(FastReadCache.prefix)===0)storage.removeItem(key);}}catch(e){}});},
+  invalidate:function(actions){this.release();[typeof sessionStorage!=='undefined'?sessionStorage:null,typeof localStorage!=='undefined'?localStorage:null].forEach(function(storage){if(!storage)return;try{for(var i=storage.length-1;i>=0;i--){var key=storage.key(i),parts=FastReadCache.parts(key||'');if(parts&&actions.indexOf(parts[3])>=0)storage.removeItem(key);}}catch(e){}});}
 };
 function fastRead(action,p,render){
-  var key=FastReadCache.key(action,p),hit=FastReadCache.get(key),generation=FastReadCache.generation;
+  var key=FastReadCache.key(action,p),hit=FastReadCache.get(key)||FastReadCache.snapshot(key),generation=FastReadCache.generation;
   if(hit)render(hit,{cached:true});
   var pending=FastReadCache.pending[key];
-  if(!pending){pending=api(action,p,{silent:true,quiet:!!hit}).then(function(d){if(generation!==FastReadCache.generation)return null;FastReadCache.put(key,d);return d;}).finally(function(){if(FastReadCache.pending[key]===pending)delete FastReadCache.pending[key];});FastReadCache.pending[key]=pending;}
-  return pending.then(function(d){if(d&&generation===FastReadCache.generation)render(JSON.parse(JSON.stringify(d)),{cached:false});return d;});
+  if(!pending){pending=api(action,p,{silent:true,quiet:!!hit}).then(function(d){if(generation!==FastReadCache.generation||key!==FastReadCache.key(action,p))return null;FastReadCache.put(key,d);return d;}).finally(function(){if(FastReadCache.pending[key]===pending)delete FastReadCache.pending[key];});FastReadCache.pending[key]=pending;}
+  return pending.then(function(d){if(d&&generation===FastReadCache.generation&&key===FastReadCache.key(action,p))render(JSON.parse(JSON.stringify(d)),{cached:false});return d;});
 }
 function api(action, payload, opts) {
   opts = opts || {};
@@ -394,7 +403,7 @@ function api(action, payload, opts) {
       if (typeof r === 'string') { try { r = JSON.parse(r); } catch (e) { r = null; } }
       // perubahan data dari perangkat ini → cache daftar produk di browser dikosongkan
       if (r && r.ok && window.ProductCache && /\.(save|delete|deleteMany|setStatus|commit|import|rename|create|createMany|deprecate|upload|verify)$/.test(action)) ProductCache.clear();
-      if(r&&r.ok&&(action==='shopee.review'||/\.(save|delete|deleteMany|setStatus|commit|import|rename|create|createMany|deprecate|upload|verify)$/.test(action)))FastReadCache.clear();
+      if(r&&r.ok&&action==='shopee.review')FastReadCache.invalidate(['shopee.workspace','shopee.list','bundle.list','dashboard.get','quality.get']);else if(r&&r.ok&&/\.(save|delete|deleteMany|setStatus|commit|import|rename|create|createMany|deprecate|upload|verify)$/.test(action))FastReadCache.clear();
       if(r&&r.ok&&typeof SkuPicker!=='undefined'&&/^(product|variant|brand|barcode|import)\./.test(action)&&/\.(save|delete|deleteMany|setStatus|commit|import|rename|create|createMany|deprecate|upload|verify|run)$/.test(action))SkuPicker.clear();
       if(r&&r.ok&&typeof PackagePicker!=='undefined')PackagePicker.observe(action,r.data);
       if (r && r.ok) return resolve(r.data);
@@ -493,10 +502,7 @@ var Ref = {
   data: {}, pending: {},
   key: function (kind) { return 'rpm_ref_' + kind + '_' + (App.me ? App.me.user.id : ''); },
   fetch: function (kind) {
-    if (Ref.pending[kind]) return Ref.pending[kind];
-    Ref.pending[kind] = api(kind + '.list', {}, { quiet: true, silent: true }).then(function (rows) { Ref.data[kind] = rows; delete Ref.pending[kind]; try { Store.set(Ref.key(kind), JSON.stringify(rows)); } catch (e) {} return rows; })
-      .catch(function (e) { delete Ref.pending[kind]; throw e; });
-    return Ref.pending[kind];
+    if(Ref.pending[kind])return Ref.pending[kind];var key=Ref.key(kind),request=api(kind+'.list',{}, {quiet:true,silent:true}).then(function(rows){if(!App.me||key!==Ref.key(kind))return [];Ref.data[kind]=rows;try{Store.set(key,JSON.stringify(rows));}catch(e){}return rows;}).finally(function(){if(Ref.pending[kind]===request)delete Ref.pending[kind];});Ref.pending[kind]=request;return request;
   },
   get: function (kind, force) {
     if (!force && Ref.data[kind]) return Promise.resolve(Ref.data[kind]);
@@ -640,7 +646,7 @@ var App = {
     }).catch(function (e) { if (e.code !== 'UNAUTHENTICATED' && !cached) App.showLogin(e.message); });
   },
   remember: function (me) { App.me = me; Store.set('rpm_me', JSON.stringify(me)); },
-  forget: function () { App.refreshData=null;if(typeof AppUpdate!=='undefined'){AppUpdate.pendingData=false;AppUpdate.dataVersion=null;AppUpdate.dirty=false;}  if(typeof SkuPicker!=='undefined')SkuPicker.clear(); if(typeof SHOPEE_BATCH_ID!=='undefined')SHOPEE_BATCH_ID=''; if(typeof SHOPEE_SELECTED!=='undefined')SHOPEE_SELECTED=Object.create(null);if(typeof SHOPEE_WORKFILE!=='undefined')SHOPEE_WORKFILE=null;FastReadCache.clear(); App.token = null; App.me = null; Store.del('rpm_token'); Store.del('rpm_me'); Ref.data = {}; },
+  forget: function () { App.refreshData=null;if(typeof AppUpdate!=='undefined'){AppUpdate.pendingData=false;AppUpdate.dataVersion=null;AppUpdate.dirty=false;}  if(typeof SkuPicker!=='undefined')SkuPicker.clear(); if(typeof SHOPEE_BATCH_ID!=='undefined')SHOPEE_BATCH_ID=''; if(typeof SHOPEE_SELECTED!=='undefined')SHOPEE_SELECTED=Object.create(null);if(typeof SHOPEE_WORKFILE!=='undefined')SHOPEE_WORKFILE=null;FastReadCache.release(); App.token = null; App.me = null; Store.del('rpm_token'); Store.del('rpm_me'); Ref.data = {}; Ref.pending={}; },
 
   authShell: function (formHtml) {
     var flow = [['package', 'Data produk', 'SKU, variasi, barcode, dan kategori produk.'], ['boxes', 'Paket penjualan', 'Komposisi dan jumlah barang dalam MP atau BD.'],
@@ -674,7 +680,7 @@ var App = {
         .then(function (r) {
           App.token = r.token; Store.set('rpm_token', r.token);
           AuthLoading.message('Memuat akses akun…');
-          return api('auth.me', {}, { silent: true });
+          return r.user&&Array.isArray(r.permissions)?{user:r.user,permissions:r.permissions}:api('auth.me',{}, {silent:true});
         })
         .then(function (me) { App.remember(me); App.enter(me);AuthLoading.finish(); })
         .catch(function (e) {AuthLoading.hide();if(document.getElementById('lf')!==f)return App.showLogin(e.message);$('#lerr').innerHTML = errBox(e.message); b.classList.remove('busy'); b.disabled = false; f.password.value = ''; f.password.focus(); });

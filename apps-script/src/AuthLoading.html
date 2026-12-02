@@ -22,14 +22,7 @@ var AuthLoading={
     button.onclick=function(){if(button.disabled||document.getElementById('auth-loading')!==overlay)return;self.hide();onContinue();};
   },
   message:function(message){var node=document.getElementById('auth-loading-message');if(node)node.textContent=message;},
-  finish:function(){
-    var self=this,main=document.getElementById('main');this.message('Menyiapkan ruang kerja…');
-    function ready(){if(!main||!main.querySelector('.loading')){self.complete();return true;}return false;}
-    if(ready())return;
-    this.observer=new MutationObserver(ready);this.observer.observe(main,{childList:true,subtree:true});
-    // Bila data awal masih menunggu server, tampilkan halaman beserta indikator datanya.
-    this.timer=setTimeout(function(){self.hide();},12000);
-  },
+  finish:function(){this.complete();},
   complete:function(){
     if(!document.getElementById('auth-loading'))return;
     if(this.observer){this.observer.disconnect();this.observer=null;}if(this.timer){clearTimeout(this.timer);this.timer=null;}
