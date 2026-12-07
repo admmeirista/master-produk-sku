@@ -161,6 +161,16 @@ function shopeeAnalyzeViews_(views){
   const history=typeof db_==='function'&&views.some(r=>r.status==='needs_review'&&!r.reviewedAt&&String(r.note||'').startsWith('Data Shopee berubah sejak pemeriksaan sebelumnya;'))?shopeeRoundtripHistory_():{};
   views.forEach(r=>{
     if(r.status==='ignored')return;
+    // Keep the evidence of a saved manual proposal visible, including packaging-size warnings.
+    // A review proposal is never promoted to an automatic approval or a different composition.
+    const savedProposal=r.status!=='approved'&&r.reviewRequested&&String(r.note||'').match(/^Usulan analisis ulang (\d{1,3})% · (.+)/);
+    if(savedProposal){
+      const issues=r.target?shopeeValidateTarget_({SaleType:r.saleType,SaleQuantity:r.quantity,ExpectedComponents:r.expectedComponents},r.target):
+        (!(r.expectedComponents||[]).length||(r.expectedComponents||[]).some(c=>!index.bySku[c.sku]||index.bySku[c.sku].target.kind!=='single')?['SKU komponen tidak aktif / tidak ditemukan.']:[]);
+      const score=Math.min(99,Number(savedProposal[1]));
+      r.match={method:'saved_review',manualOnly:true,proposed:false,score:issues.length?Math.min(score,59):score,candidateSku:r.target&&r.target.sku||'',needsPackage:!r.target&&['multipack','bundle'].includes(r.saleType),saleType:r.saleType,quantity:r.quantity,components:r.expectedComponents,reason:savedProposal[2].split(' · Komposisi:')[0]+(issues.length?' · Master perlu diperiksa: '+issues.join(' '):'')};
+      return;
+    }
     const trusted=typeof db_==='function'&&r.target&&r.listingShape?shopeeHistoryMatch_(db_('SHOPEE_LISTINGS').byId(r.id)||{},r,index,history[r.id]):null;
     if(trusted){r.match=trusted;return;}
     const unavailable=!(r.target&&r.target.active)&&!r.reviewRequested&&!r.reviewedAt&&r.status!=='approved';

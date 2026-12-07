@@ -384,8 +384,8 @@ function dataVersion_() {
     c.put('data_ver', v, 21600);
   }
   // Generasi cache setelah pembaruan master dan katalog eksternal secara atomik.
-  // New generation after the audited Shopee remapping to BD000014.
-  return 'dv10:' + v;
+  // New generation after the audited MP/BD rematching proposals on 7 December 2026.
+  return 'dv11:' + v;
 }
 
 function bumpDataVersion_() {

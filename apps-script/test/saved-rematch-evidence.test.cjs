@@ -1,0 +1,11 @@
+const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
+function analyze(row,issues=[],missing=false){const catalog=missing?{}:Object.fromEntries((row.expectedComponents||[]).map(c=>[c.sku,{sku:c.sku,kind:'single',active:true,name:'Barang',components:[{sku:c.sku,quantity:1}]}]));const c={shopeeCatalog_:()=>catalog,shopeeValidateTarget_:()=>issues};vm.runInNewContext(fs.readFileSync('apps-script/src/ShopeeMatchingService.gs','utf8'),c);const result=c.shopeeAnalyzeViews_([row]);return {row,result};}
+test('saved manual MP proposal retains its size warning, score and exact composition without automatic approval',()=>{
+ const r={status:'needs_review',reviewRequested:true,note:'Usulan analisis ulang 85% · GTIN sama. Ukuran berbeda; WAJIB periksa fisik. · Komposisi: 6 × PRD000014-002',saleType:'multipack',quantity:6,expectedComponents:[{sku:'PRD000014-002',quantity:6}],target:null};const {row,result}=analyze(r);assert.equal(row.match.score,85);assert.match(row.match.reason,/WAJIB periksa fisik/);assert.doesNotMatch(row.match.reason,/Komposisi:/);assert.equal(row.match.needsPackage,true);assert.equal(row.match.proposed,false);assert.equal(row.match.manualOnly,true);assert.equal(row.expectedComponents[0].quantity,6);assert.equal(row.status,'needs_review');assert.equal(result.proposed,0);
+});
+test('saved BD proposal cannot retain a high score after the current master composition becomes invalid',()=>{
+ const {row}=analyze({status:'mismatch',reviewRequested:true,note:'Usulan analisis ulang 94% · Komposisi cocok.',saleType:'bundle',quantity:2,expectedComponents:[],target:{sku:'BD000001'}},['Jumlah komponen berubah.']);assert.equal(row.match.candidateSku,'BD000001');assert.equal(row.match.score,59);assert.match(row.match.reason,/Jumlah komponen berubah/);assert.equal(row.match.proposed,false);
+});
+test('package drafts lose the high proposal score when a component is no longer active',()=>{
+ const {row}=analyze({status:'needs_review',reviewRequested:true,note:'Usulan analisis ulang 94% · Komposisi cocok.',saleType:'multipack',quantity:3,expectedComponents:[{sku:'PRD000001-001',quantity:3}],target:null},[],true);assert.equal(row.match.score,59);assert.match(row.match.reason,/tidak aktif/);assert.equal(row.match.proposed,false);
+});
