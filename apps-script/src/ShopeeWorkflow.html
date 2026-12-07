@@ -72,6 +72,7 @@ Pages.mapping = function (main, arg) {
             else toast('Pemeriksaan pada daftar ini selesai atau masih dalam antrean penyimpanan.','ok');
           }
         },navigation);
+        if(typeof ShopeePackageLookup!=='undefined')ShopeePackageLookup.warm(reviewOrder.slice(position,position+5).map(function(id){return snapshot.rows.find(function(r){return r.id===id;});}).filter(Boolean));
       }
       if(openId){var nextRow=d.rows.find(function(r){return r.id===openId;});openId=null;if(nextRow)openReview(nextRow);}
     }

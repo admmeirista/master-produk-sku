@@ -22,6 +22,14 @@ function ui(write = false) {
   return { context, modals, calls, elements };
 }
 
+test('prefetched missing package enables create-and-next immediately without a separate lookup',()=>{
+ const {context:c,elements,calls,modals}=ui(true),components=[{sku:'PRD000001-001',quantity:3}],selection={saleType:'multipack',components,preferredSku:''};
+ c.ShopeePackageLookup.ensure();c.ShopeePackageLookup.remember(selection,{saleType:'multipack',components,quantity:3,signature:'prepared-components',target:null,blocked:''});
+ const events=[];c.shopeeOpenReview({id:'ready-next',version:1,name:'Paket 3 barang',saleType:'multipack',expectedComponents:components,listingShape:{kind:'single'}},(...args)=>events.push(args));
+ assert.equal(calls.length,0);assert.equal(elements['#svApproveNext'].disabled,false);assert.equal(elements['#svApproveNext'].textContent,'Buat paket & berikutnya');elements['#svApproveNext'].onclick();
+ assert.equal(calls.length,1);assert.equal(calls[0][0],'shopee.review');assert.equal(calls[0][1].createPackage,true);assert.equal(calls[0][1].selection.signature,'prepared-components');assert.equal(modals[0].isConnected,false);assert.equal(events[0][1],true);assert.equal(events[0][2],'pending');
+});
+
 test('selecting an existing BD fills all component rows, qty and package GTIN without an extra resolution request',async()=>{
  const {context:c,elements,modals}=ui(true),choices=[];c.PackagePicker={search:q=>Promise.resolve([])};c.combo=(host,o)=>{choices.push(o);return {set(){}};};
  const components=[1,2,3,4].map(i=>({sku:'PRD00000'+i+'-001',quantity:i,name:'Barang '+i,gtin:'899000000000'+i})),target={sku:'BD000123',kind:'bundle',name:'Paket Lengkap Acne',active:true,parentSku:'',gtin:'8998824552893',components,signature:'bd-signature'};

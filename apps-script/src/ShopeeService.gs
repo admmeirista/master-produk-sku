@@ -216,8 +216,9 @@ function shopeeReview_(user, p) {
       } else if (p.sku && (p.sku !== target.sku || p.targetSignature !== target.signature)) throw new AppError('Master paket berubah. Periksa kembali pilihan paket.', [], 'CONFLICT');
       else if (!p.sku && p.barcode) { if(p.barcode.mode!=='none' && !shopeeBarcodeSame_(target,p.barcode))throw new AppError('Paket baru dibuat pengguna lain. Periksa kembali barcode paket.',[],'CONFLICT'); p=Object.assign({},p,{barcode:null}); }
       p = Object.assign({}, p, { sku: target.sku, targetSignature: target.signature, saleType: resolved.saleType, quantity: resolved.quantity, components: resolved.components });
+      reviewedTarget=target;
     }
-    let target = shopeeTarget_(p.sku);
+    let target = reviewedTarget || shopeeTarget_(p.sku);
     if (p.targetSignature !== target.signature) throw new AppError('Master berubah sejak pratinjau. Pilih ulang SKU dan periksa GTIN/komposisi terbaru.', [], 'CONFLICT');
     Object.assign(patch, { SaleType: p.saleType, SaleQuantity: Number(p.quantity), ExpectedComponents: shopeeComponents_(p.components), TargetSku: target.sku });
     const errors = shopeeValidateTarget_(Object.assign({}, r, patch), target);
@@ -259,6 +260,16 @@ function shopeeReview_(user, p) {
 function shopeeBarcodeSame_(target,input){const mode=target.gtin?'gtin':target.internalBarcode?'internal':'none';return input.mode===mode&&(mode==='none'||(mode==='internal'&&!input.code)||cleanBarcode(input.code)===(target.gtin||target.internalBarcode||''));}
 
 /** Definisi penjualan hanya satu sumber: jenis + baris Child SKU dan jumlah. */
+// Preview caches never authorize writes: shopeeReview_ calls the fresh resolver under lock.
+function shopeePackageResolveCached_(p) {
+  const components=shopeeComponents_(p.components),key='spr1:'+dataVersion_()+':'+shopeeSignature_([p.saleType,components,p.preferredSku||'']);
+  const hit=cacheGetBig_(key);if(hit)return hit;
+  const result=shopeePackageResolve_(Object.assign({},p,{components}));cachePutBig_(key,result);return result;
+}
+function shopeePackageResolveMany_(p) {
+  if(!Array.isArray(p.selections)||p.selections.length>4)throw new AppError('Siapkan maksimal 4 pilihan paket sekaligus.');
+  return p.selections.map(selection=>{try{return {result:shopeePackageResolveCached_(selection)};}catch(e){if(!(e instanceof AppError))throw e;return {error:{message:e.message,code:e.code||'VALIDATION_FAILED'}};}});
+}
 function shopeePackageResolve_(p) {
   const saleType = p.saleType;
   if (!['single', 'multipack', 'bundle'].includes(saleType)) throw new AppError('Pilih Satuan, MP, atau BD.');

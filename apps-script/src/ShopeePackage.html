@@ -1,4 +1,27 @@
 <script>
+// Short-lived, account-scoped previews; final approval always revalidates on the server.
+var ShopeePackageLookup={account:'',generation:0,entries:new Map(),pending:new Map(),ttl:120000,
+  ensure:function(){var account=typeof App!=='undefined'&&App.me&&App.me.user&&(App.me.user.id||App.me.user.email)||'session';if(account!==this.account){this.clear();this.account=account;}},
+  clear:function(){this.generation++;this.entries.clear();this.pending.clear();},
+  key:function(p){return JSON.stringify([shopeeSelectionKey(p.saleType,p.components),p.preferredSku||'']);},
+  peek:function(p){this.ensure();var entry=this.entries.get(this.key(p));return entry&&Date.now()-entry.at<this.ttl?entry.result:null;},
+  remember:function(p,result){if(this.entries.size>=100)this.entries.delete(this.entries.keys().next().value);this.entries.set(this.key(p),{recipe:shopeeSelectionKey(p.saleType,p.components),result:result,at:Date.now()});return result;},
+  resolve:function(p){this.ensure();var hit=this.peek(p);if(hit)return Promise.resolve(hit);var key=this.key(p),old=this.pending.get(key);if(old)return old;var self=this,generation=this.generation;
+    var request=api('shopee.packageResolve',p,{silent:true,quiet:true}).then(function(result){if(generation===self.generation)self.remember(p,result);return result;}).finally(function(){if(self.pending.get(key)===request)self.pending.delete(key);});this.pending.set(key,request);return request;
+  },
+  warm:function(rows){this.ensure();var self=this,selections=[],keys=new Set(),generation=this.generation;
+    rows.forEach(function(r){var p={saleType:r.saleType,components:r.expectedComponents||[],preferredSku:r.targetSku||r.target&&r.target.sku||''};if(r.status==='approved'||r.reviewJobState||r.target&&r.target.active||!shopeeSelectionValid(p.saleType,p.components))return;var key=self.key(p);if(selections.length<4&&!keys.has(key)&&!self.peek(p)&&!self.pending.has(key)){keys.add(key);selections.push(p);}});
+    if(!selections.length)return Promise.resolve();
+    var deferred=selections.map(function(p){var resolve,reject,promise=new Promise(function(a,b){resolve=a;reject=b;});self.pending.set(self.key(p),promise);return {p:p,promise:promise,resolve:resolve,reject:reject};});
+    api('shopee.packageResolveMany',{selections:selections},{silent:true,quiet:true}).then(function(results){deferred.forEach(function(d,i){var row=results[i];if(!row||row.error)d.reject(row&&row.error||{message:'Pilihan paket belum berhasil disiapkan.'});else{if(generation===self.generation)self.remember(d.p,row.result);d.resolve(row.result);}});}).catch(function(e){deferred.forEach(function(d){d.reject(e);});}).finally(function(){deferred.forEach(function(d){if(self.pending.get(self.key(d.p))===d.promise)self.pending.delete(self.key(d.p));});});
+    return Promise.allSettled(deferred.map(function(d){return d.promise;}));
+  },
+  observe:function(action,data){
+    if(/^bundle\.(save|setStatus|delete|deleteMany)$/.test(action)){this.clear();return;}
+    if(action!=='shopee.review'||!data||!data.target||data.target.kind==='single')return;
+    this.ensure();var recipe=shopeeSelectionKey(data.saleType,data.expectedComponents||data.target.components);this.entries.forEach(function(entry){if(entry.recipe===recipe&&(!entry.result.target||entry.result.target.sku===data.target.sku)){entry.result=Object.assign({},entry.result,{target:data.target,blocked:''});entry.at=Date.now();}});
+  }
+};
 // Antrean per akun: popup ditutup segera, status final menunggu konfirmasi server.
 var ShopeeReviewJobs={account:null,jobs:[],running:false,onChange:null,
   key:function(){return 'meirista_shopee_reviews:'+((typeof App!=='undefined'&&App.me&&App.me.user&&(App.me.user.id||App.me.user.email))||'session');},
@@ -98,7 +121,7 @@ function shopeeOpenReview(r, done, navigation) {
   }
   var lookup = debounce(function(mine,key,p) {
     if (mine!==seq || !m.isConnected) return;
-    api('shopee.packageResolve',p,{silent:true,quiet:true}).then(function(result) { if(mine!==seq || !m.isConnected||saving)return;accept(result,key); }).catch(function(e) { if(mine!==seq || !m.isConnected)return;$('#svResolution',m).textContent='';$('#svError',m).innerHTML=feList(e);buttons(); });
+    ShopeePackageLookup.resolve(p).then(function(result) { if(mine!==seq || !m.isConnected||saving)return;accept(result,key); }).catch(function(e) { if(mine!==seq || !m.isConnected)return;$('#svResolution',m).textContent='';$('#svError',m).innerHTML=feList(e);buttons(); });
   },150);
   function updateBrand(){if(brandManual||!pickerRows.length||typeof shopeeAutoBrand==='undefined')return;var next=shopeeAutoBrand(pickerRows,r,lines);if(next!==brandId){brandId=next;$('#svBrand',m).value=brandId;drawLines();}}
   function changed() {
@@ -106,6 +129,7 @@ function shopeeOpenReview(r, done, navigation) {
     if(packageControl)packageControl.set(null);
     updateBrand();++seq; resolved=null;target=null;barcodeForm.set({},type==='single');drawTarget();$('#svError',m).innerHTML='';buttons();
     if (!shopeeSelectionValid(type,lines)) {$('#svResolution',m).textContent=type==='bundle'?'Pilih minimal dua SKU barang berbeda dan jumlahnya.':'Pilih SKU barang dan jumlah yang sesuai (satuan 1, MP minimal 2).';return;}
+    var cached=ShopeePackageLookup.peek(selection());if(cached){accept(cached,shopeeSelectionKey(type,lines));return;}
     $('#svResolution',m).textContent=type==='single'?'Memeriksa SKU barang…':'Mencari paket dengan isi yang sama…';
     lookup(seq,shopeeSelectionKey(type,lines),selection());
   }

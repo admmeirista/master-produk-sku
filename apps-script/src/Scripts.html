@@ -406,6 +406,7 @@ function api(action, payload, opts) {
       if(r&&r.ok&&action==='shopee.review')FastReadCache.invalidate(['shopee.workspace','shopee.list','bundle.list','dashboard.get','quality.get']);else if(r&&r.ok&&/\.(save|delete|deleteMany|setStatus|commit|import|rename|create|createMany|deprecate|upload|verify)$/.test(action))FastReadCache.clear();
       if(r&&r.ok&&typeof SkuPicker!=='undefined'&&/^(product|variant|brand|barcode|import)\./.test(action)&&/\.(save|delete|deleteMany|setStatus|commit|import|rename|create|createMany|deprecate|upload|verify|run)$/.test(action))SkuPicker.clear();
       if(r&&r.ok&&typeof PackagePicker!=='undefined')PackagePicker.observe(action,r.data);
+      if(r&&r.ok&&typeof ShopeePackageLookup!=='undefined')ShopeePackageLookup.observe(action,r.data);
       if (r && r.ok) return resolve(r.data);
       var e = (r && r.error) || { message: 'Respon server tidak valid.', code: 'BAD_RESPONSE' };
       var err = { code: e.code || 'ERROR', message: e.message || 'Terjadi kesalahan.', details: e.details || [] };

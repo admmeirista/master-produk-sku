@@ -60,7 +60,8 @@ class Table_ {
   rows() {
     if (!this._all) {
       const last = this.sheet.getLastRow();
-      this._last = this._origLast = Math.max(last, 1);
+      this._last = Math.max(this._last || 1, last, 1);
+      if (this._origLast === null) this._origLast = Math.max(last, 1);
       const vals = last > 1 ? this.sheet.getRange(2, 1, last - 1, this.cols.length).getValues() : [];
       this._all = [];
       vals.forEach((v, i) => {
@@ -69,6 +70,8 @@ class Table_ {
         Object.defineProperty(rec, '_raw', { value: v.map(rawCell_), enumerable: false });
         this._all.push(rec);
       });
+      // Append-only logs may already have staged rows without reading their history.
+      Array.from(this._dirty).filter(r => r._r > last).sort((a,b) => a._r-b._r).forEach(r => this._all.push(r));
     }
     return this._all;
   }
@@ -105,6 +108,14 @@ class Table_ {
   }
   insertMany(objs) {
     return objs.map((o) => this.insert(o));
+  }
+  /** Audit/history only: stage a new row without downloading every historical record. */
+  append(obj) {
+    if (this._all) return this.insert(obj);
+    if (this._last === null) this._last = this._origLast = Math.max(this.sheet.getLastRow(), 1);
+    const rec = this.toObj_(this.toRow_(obj), ++this._last);
+    this._dirty.add(rec);
+    return rec;
   }
   update(rec, patch) {
     Object.assign(rec, patch);
@@ -456,7 +467,7 @@ function getSettings_() {
 }
 
 function audit_(actor, action, entityType, entityId, before, after, meta) {
-  db_('AUDIT_LOGS').insert({
+  db_('AUDIT_LOGS').append({
     LogID: uuid_(),
     CreatedAt: now_(),
     Actor: actor || 'system',

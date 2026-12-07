@@ -16,7 +16,7 @@ function lifecycleCheck_(from, to, reason, label) {
 }
 
 function recordLifecycle_(user, entityType, entityId, productId, from, to, reason) {
-  db_('PRODUCT_LIFECYCLE_HISTORY').insert({ HistoryID: uuid_(), EntityType: entityType, EntityID: entityId, ProductID: productId || '', FromStatus: from || '', ToStatus: to, Reason: cleanText(reason), ChangedBy: user.email, ChangedAt: now_() });
+  db_('PRODUCT_LIFECYCLE_HISTORY').append({ HistoryID: uuid_(), EntityType: entityType, EntityID: entityId, ProductID: productId || '', FromStatus: from || '', ToStatus: to, Reason: cleanText(reason), ChangedBy: user.email, ChangedAt: now_() });
 }
 
 /** Ubah status Parent; Child SKU ikut menyesuaikan bila parent di-discontinue / diarsipkan / diaktifkan dari draft. */
