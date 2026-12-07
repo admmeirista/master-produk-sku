@@ -384,8 +384,8 @@ function dataVersion_() {
     c.put('data_ver', v, 21600);
   }
   // Generasi cache setelah pembaruan master dan katalog eksternal secara atomik.
-  // New generation after the continued audited MP/BD proposals, including confirmed Eskulin quantities.
-  return 'dv12:' + v;
+  // New generation after the audited follow-up on the remaining 595 Shopee entries.
+  return 'dv13:' + v;
 }
 
 function bumpDataVersion_() {
