@@ -11,6 +11,14 @@ test('SKU Induk yang terisi sekali berlaku untuk seluruh listing; kosong pada sa
  const conflict=c.ShopeePlacement.withParents(c.ShopeePlacement.inspect([rows[0],{...rows[1],parentSku:'PRD000666'}])['54505952754'],['PRD000667','PRD000666']);assert.equal(conflict.originalParentConflict,true);assert.equal(c.ShopeePlacement.preview(conflict,{sku:'MP000310',parentSku:'PRD000666',active:true}).ready,false);
 });
 
+test('variasi BD lintas parent tanpa SKU Induk dapat melewati rencana dan patch Excel terpilih',async()=>{
+ const c=browser(),XLSX=require('xlsx'),JSZip=require('jszip'),{DOMParser,XMLSerializer}=require('@xmldom/xmldom');Object.assign(c,{XLSX,JSZip,DOMParser,XMLSerializer});
+ const aoa=[header,['24154585949','Paket Hanasui','1','Srm Bright','','','','100','2'],['24154585949','Paket Hanasui','2','Srm B Exp','','','','200','3']],wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(aoa),'Produk');const file=c.shopeeReadTemplate(XLSX.write(wb,{type:'buffer',bookType:'xlsx'}),'BD.xlsx');file.store='Toko';
+ const selected=file.rows.map((r,i)=>({...r,id:'bd'+i,store:'Toko',status:'approved',target:{sku:['BD000033','BD000032'][i],kind:'bundle',active:true,parentSku:'',gtin:i?'8998824552893':''}}));
+ const plan=c.shopeeSelectedPlan(file,selected);assert.equal(plan.eligible,2);assert.ok(plan.previews.every(p=>p.parentSku===''));assert.deepEqual(Array.from(plan.previews,p=>p.sku),['BD000033','BD000032']);const blob=await c.shopeePatchWorkbook(file,plan.changes,plan.selectedRows),out=c.shopeeReadTemplate(Buffer.from(await blob.arrayBuffer()),'hasil.xlsx');assert.deepEqual(Array.from(out.rows,r=>r.parentSku),['','']);assert.deepEqual(Array.from(out.rows,r=>r.sellerSku),['BD000033','BD000032']);assert.equal(out.rows[1].gtin,'8998824552893');
+ const legacy=c.shopeeExportChanges(file,selected.map(r=>({productId:r.productId,variationId:r.variationId,eligible:true,sku:r.target.sku,parentSku:'',gtin:r.target.gtin})));assert.equal(legacy.eligible,2,'hasil API lama tetap mengenali namespace BD');
+});
+
 test('export blockers return concise structured details instead of repeating a long error per variation',()=>{
  const c=createGas().ctx;c.setup();c.shopeeExportSelected_=()=>({rows:[{id:'a'},{id:'b'}],rejected:[]});c.shopeeApprovedPlacementAudit_=()=>({issues:['a','b'].map(id=>({id,productId:'1',name:'Produk',variationName:id,reason:'Konflik induk'})),rows:['a','b'].map(id=>({id,listingShape:{originalParentSkus:['P1','P2']}}))});
  assert.throws(()=>c.shopeeExportPrepare_({ids:['a','b']}),e=>{assert.equal(e.code,'EXPORT_REVIEW_REQUIRED');assert.equal(e.details.length,2);assert.equal(e.message,'1 listing (2 variasi) perlu diperiksa sebelum ekspor.');assert.equal(e.details[0].parentSkus.length,2);return true;});

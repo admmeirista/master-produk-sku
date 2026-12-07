@@ -150,8 +150,9 @@ function shopeeExportChanges(file, results) {
   var eligible=0;
   file.rows.forEach(function(r){
     var x=index[JSON.stringify([String(r.productId),String(r.variationId||'')])];if(!x||!x.eligible)return;
-    var preview=ShopeePlacement.preview(shapes[r.productId],{sku:x.sku,parentSku:x.parentSku,gtin:x.gtin,active:true});
-    if(!preview.ready)throw new Error('Bentuk variasi listing '+r.productId+' belum pasti. '+preview.reason);
+    var kind=x.kind||x.saleType||(/^BD\d{6}$/.test(x.sku)?'bundle':/^MP\d{6}$/.test(x.sku)?'multipack':'single');
+    var preview=ShopeePlacement.preview(shapes[r.productId],{sku:x.sku,kind:kind,parentSku:x.parentSku,gtin:x.gtin,active:true});
+    if(!preview.ready){var error=new Error('Bentuk variasi listing '+r.productId+' belum pasti.');error.code='EXPORT_REVIEW_REQUIRED';error.details=[{id:x.id,productId:r.productId,name:r.name,variationName:r.variationName,reason:preview.reason,parentSkus:shapes[r.productId].originalParentSkus||[]}];throw error;}
     eligible++;put(r,'sku induk',preview.parentSku);put(r,'sku',preview.sku);put(r,'gtin',preview.gtin);
     previews.push({productId:r.productId,variationId:r.variationId,kind:preview.kind,parentSku:preview.parentSku,sku:preview.sku,gtin:preview.gtin});
   });

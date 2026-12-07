@@ -179,7 +179,7 @@ function shopeeExport_(p) {
     const same = r && r.ListingName === cleanText(x.name) && (r.VariationName || '') === cleanText(x.variationName) && (r.ExternalSku || '') === String(x.sellerSku || '').trim() && (r.ExternalGTIN || '') === String(x.gtin || '').trim() && (r.ExternalParentSku || '') === String(x.parentSku || '').trim();
     if (!same) return { productId: x.productId, variationId: x.variationId, eligible: false, reason: 'Data listing berbeda dari file. Unggah ulang dan periksa kembali.' };
     const status = shopeeStatus_(r, catalog), t = catalog[r.TargetSku];
-    return { productId: x.productId, variationId: x.variationId, eligible: status === 'approved', reason: status === 'approved' ? '' : SHOPEE_REVIEW_STATES.includes(status) ? 'Belum disetujui' : 'Master berubah; periksa kembali', sku: status === 'approved' ? t.sku : '', parentSku: status === 'approved' ? t.parentSku : '', gtin: status === 'approved' ? t.gtin : '',listingShape:{masterParentSkus:Array.from(exportParents[shopeeKey_(store,x.productId,'')]||[])} };
+    return { productId: x.productId, variationId: x.variationId, eligible: status === 'approved', reason: status === 'approved' ? '' : SHOPEE_REVIEW_STATES.includes(status) ? 'Belum disetujui' : 'Master berubah; periksa kembali', sku: status === 'approved' ? t.sku : '', kind:status==='approved'?t.kind:'', parentSku: status === 'approved' ? t.parentSku : '', gtin: status === 'approved' ? t.gtin : '',listingShape:{masterParentSkus:Array.from(exportParents[shopeeKey_(store,x.productId,'')]||[])} };
   });
 }
 function shopeeExportSelected_(p,maxIds) {
