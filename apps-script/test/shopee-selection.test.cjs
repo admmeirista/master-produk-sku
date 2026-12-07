@@ -1,5 +1,10 @@
 const test=require('node:test'),assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs'),path=require('node:path');
 const {createGas}=require('./harness.cjs');
+
+test('export issues group variations by listing and provide one actionable card per product',()=>{
+ const c={esc:x=>String(x??'').replace(/&/g,'&amp;').replace(/</g,'&lt;')};vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../src/ShopeeSelection.html'),'utf8').replace(/^<script>\s*/,'').replace(/<\/script>\s*$/,''),c);
+ const groups=c.shopeeExportIssueGroups([{id:'a',productId:'1',name:'Produk <uji>',variationName:'Orange',reason:'Konflik induk',parentSkus:['P1','P2']},{id:'b',productId:'1',name:'Produk <uji>',variationName:'Banana',reason:'Konflik induk',parentSkus:['P1','P2']}]);assert.equal(groups.length,1);assert.equal(groups[0].reasons.length,1);const html=c.shopeeExportIssuesHtml(groups);assert.equal((html.match(/data-export-review=/g)||[]).length,1);assert.match(html,/Orange/);assert.match(html,/Banana/);assert.match(html,/SKU Induk yang terisi/);assert.match(html,/Produk &lt;uji>/);assert.doesNotMatch(html,/Produk <uji>/);
+});
 test('both select-all controls synchronize every visible checkbox without rendering or reloading the table',()=>{
  const source=fs.readFileSync(path.join(__dirname,'../src/ShopeeWorkflow.html'),'utf8'),nodes={},rows=['a','b'].map(id=>({checked:false,getAttribute:()=>id}));let renders=0;
  const c={snapshot:{},main:{},SHOPEE_SELECTED:{},can:()=>true,icon:()=>'',shopeeAllSelectionState:()=>({total:3,checked:Object.keys(c.SHOPEE_SELECTED).length===3,indeterminate:Object.keys(c.SHOPEE_SELECTED).length===1}),shopeeSelectAllApproved:(s,checked)=>{c.SHOPEE_SELECTED=checked?{a:true,b:true,c:true}:{};},$:(s)=>nodes[s]||(nodes[s]={}),$$:()=>rows,render:()=>renders++,load:()=>renders++};

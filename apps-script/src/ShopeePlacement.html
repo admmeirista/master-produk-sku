@@ -6,10 +6,11 @@ var ShopeePlacement={
     rows.forEach(function(r){var id=String(r.productId);(grouped[id]=grouped[id]||[]).push(r);});
     Object.keys(grouped).forEach(function(id){
       var group=grouped[id],ids=new Set(),named=false,missing=false,parents=new Set(),known=true;
-      group.forEach(function(r){ids.add(String(r.variationId||''));var name=String(r.variationName||'').trim();if(name&&!/^[-–—]+$/.test(name))named=true;if(!Object.prototype.hasOwnProperty.call(r,'variationName'))missing=true;if(!Object.prototype.hasOwnProperty.call(r,'parentSku'))known=false;parents.add(String(r.parentSku||'').trim());});
+      group.forEach(function(r){ids.add(String(r.variationId||''));var name=String(r.variationName||'').trim();if(name&&!/^[-–—]+$/.test(name))named=true;if(!Object.prototype.hasOwnProperty.call(r,'variationName'))missing=true;if(!Object.prototype.hasOwnProperty.call(r,'parentSku'))known=false;var parent=String(r.parentSku||'').trim();if(parent)parents.add(parent);});
       var kind=ids.size>1||named?'variants':missing?'unknown':'single';
       var reason=kind==='single'?'Satu baris dan nama variasi kosong pada template asli.':kind==='variants'?'Terdapat pilihan variasi pada template asli.':'Informasi nama variasi pada template belum tersedia.';
-      out[id]={kind:kind,parentSku:'',count:ids.size,reason:reason,generatedParent:false,originalParentKnown:known,originalParentSku:parents.size===1?Array.from(parents)[0]:'',originalParentConflict:parents.size>1};
+      // Shopee may fill the listing-level SKU only once; empty sibling cells are not conflicting codes.
+      out[id]={kind:kind,parentSku:'',count:ids.size,reason:reason,generatedParent:false,originalParentKnown:known,originalParentSku:parents.size===1?Array.from(parents)[0]:'',originalParentSkus:Array.from(parents),originalParentConflict:parents.size>1};
     });return out;
   },
   withParents:function(shape,parents){var unique=Array.from(new Set((parents||[]).map(function(p){return String(p||'').trim();}).filter(Boolean)));var next=Object.assign({},shape,{masterParentSkus:unique,parentConflict:unique.length>1});delete next.siblingParentSkus;return next;},

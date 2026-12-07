@@ -42,12 +42,18 @@ function shopeeSelectedPlan(file,rows){
   var plan=shopeeExportChanges(file,results);plan.selectedRows=selectedRows;return plan;
 }
 var SHOPEE_EXPORTING=false;
+function shopeeExportIssueGroups(details){
+  var groups=new Map();(details||[]).forEach(function(r){if(!r.productId)return;var key=String(r.productId),g=groups.get(key);if(!g){g={productId:key,name:r.name||'',rows:[],reasons:[],parents:[]};groups.set(key,g);}g.rows.push(r);if(r.reason&&g.reasons.indexOf(r.reason)<0)g.reasons.push(r.reason);(r.parentSkus||[]).forEach(function(p){if(g.parents.indexOf(p)<0)g.parents.push(p);});});return Array.from(groups.values());
+}
+function shopeeExportIssuesHtml(groups){
+  return '<div class="shopee-export-issues"><p>Periksa listing di bawah. Pemetaan yang sudah disetujui tetap tersimpan.</p><div class="shopee-export-issue-list">'+groups.map(function(g,i){return '<section class="shopee-export-issue"><div class="shopee-export-issue-head"><div><b>'+esc(g.name||'Listing Shopee')+'</b><small>Kode produk '+esc(g.productId)+' · '+g.rows.length+' variasi</small></div><button class="btn sm" data-export-review="'+i+'">Lihat listing</button></div><div class="shopee-export-issue-variants">'+g.rows.map(function(r){return '<span>'+esc(r.variationName||'Tanpa variasi')+'</span>';}).join('')+'</div><p>'+esc(g.reasons.join(' '))+'</p>'+(g.parents.length>1?'<p class="hint">SKU Induk yang terisi: <b>'+g.parents.map(esc).join(' · ')+'</b></p><p class="hint">Pastikan satu SKU Induk untuk listing ini di Shopee, lalu unduh dan impor template terbaru. Baris variasi dengan SKU Induk kosong diperbolehkan.</p>':'<p class="hint">Buka listing untuk memeriksa SKU, GTIN, dan hasil ekspornya.</p>')+'</section>';}).join('')+'</div></div>';
+}
 function shopeeSelectedDownloadDialog(done){
   var ids=Object.keys(SHOPEE_SELECTED);if(typeof ShopeeReviewJobs!=='undefined'&&ids.some(function(id){return !!ShopeeReviewJobs.get(id);}))return toast('Tunggu penyimpanan SKU terpilih selesai sebelum ekspor.','warn');if(!ids.length)return toast('Pilih variasi Disetujui terlebih dahulu.','warn');if(SHOPEE_EXPORTING)return toast('File sedang disiapkan.','warn');
-  var m=modal('<h3>Menyiapkan Excel Shopee</h3><p>'+ids.length+' variasi terpilih. File langsung diunduh setelah SKU dan format template diperiksa.</p><div id="sxInfo" class="hint" role="status">Memeriksa SKU dan mengambil template asli…</div><div id="sxError"></div><div class="row"><button class="btn pri hidden" id="sxRetry">Coba lagi</button><button class="btn hidden" id="sxReference">Pilih template asli</button><button class="btn" data-close>Tutup</button></div>');
+  var m=modal('<h3>Ekspor SKU Shopee</h3><p id="sxDescription">'+ids.length+' variasi terpilih. File diunduh setelah SKU dan template diperiksa.</p><div id="sxInfo" class="hint" role="status">Memeriksa SKU dan mengambil template asli…</div><div id="sxError" aria-live="polite"></div><div class="row"><button class="btn pri hidden" id="sxReady">Ekspor yang siap</button><button class="btn hidden" id="sxRetry">Periksa ulang</button><button class="btn hidden" id="sxReference">Pilih template asli</button><button class="btn" data-close>Tutup</button></div>',{wide:true});
   function run(){
     if(SHOPEE_EXPORTING)return;SHOPEE_EXPORTING=true;var file=SHOPEE_WORKFILE;
-    $('#sxError',m).innerHTML='';$('#sxRetry',m).classList.add('hidden');$('#sxReference',m).classList.add('hidden');
+    $('#sxDescription',m).textContent=ids.length+' variasi terpilih. File diunduh setelah SKU dan template diperiksa.';$('#sxInfo',m).textContent='Memeriksa SKU dan mengambil template asli…';$('#sxError',m).innerHTML='';$('#sxReady',m).classList.add('hidden');$('#sxRetry',m).classList.add('hidden');$('#sxReference',m).classList.add('hidden');
     api('shopee.exportPrepare',{ids:ids,batchId:SHOPEE_BATCH_ID||'',loadedTemplateId:file&&file.batchId||'',localReference:!!file&&!file.batchId},{silent:true}).then(function(result){
       if(!m.isConnected)return null;
       if(result.template){if(result.template.base64)file=shopeeBatchFile(result.template);else if(!file||file.batchId!==result.template.id)throw new Error('Template belum termuat. Coba unduh lagi.');SHOPEE_WORKFILE=file;}
@@ -57,7 +63,9 @@ function shopeeSelectedDownloadDialog(done){
     }).then(function(blob){
       if(!blob||!m.isConnected)return;
       var url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=file.name.replace(/\.xlsx$/i,'')+'_SKU_terpilih_'+ids.length+'.xlsx';document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(url);},30000);m.close();toast(ids.length+' variasi berhasil diunduh dalam format Shopee.','ok');
-    }).catch(function(e){if(!m.isConnected)return;$('#sxInfo',m).textContent='File belum diunduh.';$('#sxError',m).innerHTML=errBox(e.message);$('#sxRetry',m).classList.remove('hidden');$('#sxReference',m).classList.remove('hidden');}).finally(function(){SHOPEE_EXPORTING=false;if(done)done();});
+    }).catch(function(e){if(!m.isConnected)return;var groups=e.code==='EXPORT_REVIEW_REQUIRED'?shopeeExportIssueGroups(e.details):[];$('#sxInfo',m).textContent=groups.length?groups.length+' listing perlu diperiksa. File belum diunduh.':'File belum diunduh.';$('#sxError',m).innerHTML=groups.length?shopeeExportIssuesHtml(groups):errBox(e.message);$('#sxRetry',m).classList.remove('hidden');$('#sxReference',m).classList.toggle('hidden',!!groups.length);
+      if(groups.length){$$('[data-export-review]',m).forEach(function(b){b.onclick=function(){var group=groups[Number(b.getAttribute('data-export-review'))];m.close();App.go('mapping',{search:group.productId,status:'',kind:'',withStock:false,page:1});};});var blocked=new Set(e.details.map(function(r){return r.id;})),readyIds=ids.filter(function(id){return !blocked.has(id);});if(readyIds.length&&readyIds.length<ids.length){$('#sxReady',m).textContent='Ekspor '+readyIds.length+' variasi lainnya';$('#sxReady',m).classList.remove('hidden');$('#sxReady',m).onclick=function(){ids=readyIds;run();};}}
+    }).finally(function(){SHOPEE_EXPORTING=false;if(done)done();});
   }
   $('#sxRetry',m).onclick=run;$('#sxReference',m).onclick=function(){m.close();shopeeReferenceDialog(function(){shopeeSelectedDownloadDialog(done);});};run();
 }

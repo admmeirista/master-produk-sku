@@ -1,5 +1,5 @@
 function shopeeBatchShapes_(batch){
-  const key='sbshape3:'+batch.BatchID,hit=cacheGetBig_(key);
+  const key='sbshape4:'+batch.BatchID,hit=cacheGetBig_(key);
   const manifest=shopeeBatchManifest_(batch),shapes=hit||ShopeePlacement.inspect(manifest.rows);if(!hit)cachePutBig_(key,shapes);
   const sources={};manifest.rows.forEach(r=>sources[shopeeKey_(batch.StoreAccount,r.productId,r.variationId)]=r);
   return {shapes,sources};

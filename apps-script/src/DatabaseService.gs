@@ -395,8 +395,8 @@ function dataVersion_() {
     c.put('data_ver', v, 21600);
   }
   // Generasi cache setelah pembaruan master dan katalog eksternal secara atomik.
-  // New generation after validated MP/BD creation and approved Shopee mappings.
-  return 'dv16:' + v;
+  // Rebuild previews after recognizing blank sibling parent cells in Shopee templates.
+  return 'dv17:' + v;
 }
 
 function bumpDataVersion_() {

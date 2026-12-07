@@ -3,6 +3,19 @@ function browser(){const c={Pages:{},esc:v=>String(v??''),fmtNum:String};for(con
 const header=['Kode Produk','Nama Produk','Kode Variasi','Nama Variasi','SKU Induk','SKU','GTIN','Harga','Stok'];
 const source=(id,vid,name='',parent='')=>({productId:id,variationId:vid,variationName:name,name:'Produk '+id,parentSku:parent,sellerSku:'lama',gtin:'',price:123,stock:4,sourceRow:7});
 
+test('SKU Induk yang terisi sekali berlaku untuk seluruh listing; kosong pada saudara bukan konflik',()=>{
+ const c=browser(),rows=[source('54505952754','1','Banana','PRD000667'),{...source('54505952754','2','Orange',''),sourceRow:8}],shape=c.ShopeePlacement.withParents(c.ShopeePlacement.inspect(rows)['54505952754'],['PRD000667','PRD000666']);
+ assert.equal(shape.originalParentConflict,false);assert.equal(shape.originalParentSku,'PRD000667');
+ const preview=c.ShopeePlacement.preview(shape,{sku:'MP000310',parentSku:'PRD000666',active:true});assert.equal(preview.ready,true);assert.equal(preview.parentSku,'PRD000667');assert.equal(preview.sku,'MP000310');
+ const plan=c.shopeeExportChanges({rows,aoa:[header]},[{productId:rows[1].productId,variationId:rows[1].variationId,eligible:true,sku:'MP000310',parentSku:'PRD000666',gtin:'',listingShape:shape}]);assert.equal(plan.changes.find(x=>x.col===4).value,'PRD000667');assert.equal(rows[1].parentSku,'','snapshot asli tidak diubah');
+ const conflict=c.ShopeePlacement.withParents(c.ShopeePlacement.inspect([rows[0],{...rows[1],parentSku:'PRD000666'}])['54505952754'],['PRD000667','PRD000666']);assert.equal(conflict.originalParentConflict,true);assert.equal(c.ShopeePlacement.preview(conflict,{sku:'MP000310',parentSku:'PRD000666',active:true}).ready,false);
+});
+
+test('export blockers return concise structured details instead of repeating a long error per variation',()=>{
+ const c=createGas().ctx;c.setup();c.shopeeExportSelected_=()=>({rows:[{id:'a'},{id:'b'}],rejected:[]});c.shopeeApprovedPlacementAudit_=()=>({issues:['a','b'].map(id=>({id,productId:'1',name:'Produk',variationName:id,reason:'Konflik induk'})),rows:['a','b'].map(id=>({id,listingShape:{originalParentSkus:['P1','P2']}}))});
+ assert.throws(()=>c.shopeeExportPrepare_({ids:['a','b']}),e=>{assert.equal(e.code,'EXPORT_REVIEW_REQUIRED');assert.equal(e.details.length,2);assert.equal(e.message,'1 listing (2 variasi) perlu diperiksa sebelum ekspor.');assert.equal(e.details[0].parentSkus.length,2);return true;});
+});
+
 test('aturan browser identik dengan sumber server; single model ID bukan bukti variasi',()=>{
  const c=browser(),core=fs.readFileSync('apps-script/src/ShopeePlacementCore.gs','utf8').replace(/\r\n/g,'\n');assert.equal(fs.readFileSync('apps-script/src/ShopeePlacement.html','utf8').replace(/\r\n/g,'\n'),'<script>\n'+core+'\n</script>\n');
  assert.equal(c.ShopeePlacement.inspect([source('58060952164','277637168941')])['58060952164'].kind,'single');

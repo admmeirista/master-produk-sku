@@ -17,7 +17,7 @@ function shopeeExportPrepare_(p){
   const selection=shopeeExportSelected_(p,15000);
   if(selection.rejected.length)throw new AppError(selection.rejected.length+' variasi tidak lagi disetujui, diabaikan, atau master berubah. Muat ulang daftar dan periksa pilihan.');
   const audit=shopeeApprovedPlacementAudit_(),selected=new Set(selection.rows.map(r=>r.id)),blocked=audit.issues.filter(r=>selected.has(r.id));
-  if(blocked.length)throw new AppError('Periksa pemetaan sebelum ekspor: '+blocked.map(r=>r.productId+' / '+r.variationName+': '+r.reason).join('; '));
+  if(blocked.length){const listingCount=new Set(blocked.map(r=>r.productId)).size;throw new AppError(listingCount+' listing ('+blocked.length+' variasi) perlu diperiksa sebelum ekspor.',blocked.map(r=>({id:r.id,productId:r.productId,name:r.name,variationName:r.variationName,reason:r.reason,parentSkus:((audit.rows.find(v=>v.id===r.id)||{}).listingShape||{}).originalParentSkus||[]})),'EXPORT_REVIEW_REQUIRED');}
   const audited={};audit.rows.forEach(r=>audited[r.id]=r);selection.rows.forEach(r=>{if(audited[r.id]){r.listingShape=audited[r.id].listingShape;r.exportPreview=audited[r.id].exportPreview;}});
   if(p.localReference)return {rows:selection.rows,template:null};
   const batches=db_('SHOPEE_BATCHES').rows().filter(r=>r.Status==='ready').sort((a,b)=>(a.BatchID===p.batchId?-1:b.BatchID===p.batchId?1:String(b.CreatedAt).localeCompare(String(a.CreatedAt))));
