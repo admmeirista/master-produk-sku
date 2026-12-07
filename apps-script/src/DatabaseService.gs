@@ -384,7 +384,8 @@ function dataVersion_() {
     c.put('data_ver', v, 21600);
   }
   // Generasi cache setelah pembaruan master dan katalog eksternal secara atomik.
-  return 'dv8:' + v;
+  // New generation after the audited GTIN reassignment to BD000014.
+  return 'dv9:' + v;
 }
 
 function bumpDataVersion_() {
