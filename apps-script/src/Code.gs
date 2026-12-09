@@ -294,7 +294,7 @@ function autoSchema_() {
 }
 
 /** Naikkan bila ensureData_ / DATA_JOBS_ membawa migrasi data baru (memicu pembaruan otomatis sekali). */
-const DATA_MIGRATION_VERSION_ = 29;
+const DATA_MIGRATION_VERSION_ = 30;
 
 /**
  * Import data sekali jalan (mis. katalog pemasok) lewat jalur import produk biasa: tercatat di Riwayat import & audit
@@ -303,6 +303,7 @@ const DATA_MIGRATION_VERSION_ = 29;
 const DATA_JOBS_ = [
   { id:'job_skiva_series21_20261209', receiptVersion:28, run:(user)=>updateSkivaLipstick21_(user) },
   { id:'job_skiva_shopee_colours_20261209', receiptVersion:29, run:(user)=>remapSkivaShopeeColours_(user) },
+  { id:'job_cussons_powder_identity_20261209', receiptVersion:30, run:(user)=>correctCussonsPowderMaster_(user) },
   { id: 'job_mandom_2026', fileName: 'Import_Produk_Mandom_2026.xlsx', rows: () => MANDOM_2026_ROWS_ },
   // ulang (aman): melengkapi SKU yang barcode internalnya diganti GTIN pabrik — sisanya dilewati
   { id: 'job_mandom_2026b', fileName: 'Import_Produk_Mandom_2026.xlsx (ulang)', rows: () => MANDOM_2026_ROWS_ },
