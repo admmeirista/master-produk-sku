@@ -21,10 +21,10 @@ function shopeeSalesProfile_(){
   let json='';for(let i=0;i<m.count;i++){const part=props.getProperty(m.id+':'+i);if(part===null)throw new AppError('Profil penjualan belum lengkap. Hubungi admin.');json+=part;}
   const profile=JSON.parse(json);cachePutBig_('sales1:'+m.id,profile);return profile;
 }
-function shopeeSalesScope_(rows,universe){
+function shopeeSalesScope_(rows,universe,salesOnly){
   const profile=shopeeSalesProfile_();if(!profile)return {rows,profile:null,excluded:0};
   const variations=new Set(profile.soldVariations.map(p=>JSON.stringify(p))),products=new Set(profile.soldProducts),counts={};
   (universe||rows).forEach(r=>{if(r.StoreAccount===profile.store)counts[r.ExternalProductId]=(counts[r.ExternalProductId]||0)+1;});
   const selected=rows.filter(r=>r.StoreAccount!==profile.store||variations.has(JSON.stringify([String(r.ExternalProductId),String(r.ExternalVariationId||'')]))||(products.has(String(r.ExternalProductId))&&counts[r.ExternalProductId]===1&&!String(r.VariationName||'').trim()));
-  return {rows:selected,excluded:rows.length-selected.length,profile:{id:profile.id,source:profile.source,year:profile.year,metric:profile.metric,store:profile.store}};
+  return {rows:salesOnly===true?selected:rows,soldIds:selected.map(r=>r.ListingID),withSales:selected.length,excluded:salesOnly===true?rows.length-selected.length:0,withoutSales:rows.length-selected.length,profile:{id:profile.id,source:profile.source,year:profile.year,metric:profile.metric,store:profile.store}};
 }

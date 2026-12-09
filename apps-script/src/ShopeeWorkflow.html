@@ -6,13 +6,13 @@ Pages.mapping = function (main, arg) {
   var pageToken={};App.shopeeViewToken=pageToken;
   function currentView(){return main.isConnected!==false&&App.shopeeViewToken===pageToken&&(!App.page||App.page==='mapping');}
   if(typeof SkuPicker!=='undefined')SkuPicker.load().catch(function(){});
-  var f = ListViewState.restore('mapping',{ search:'',status:'',page:1,pageSize:50,batchId:Store.get(shopeeBatchPreference())||'' },arg), sequence = 0, snapshot=null, snapshotRevision=0, refreshSequence=0, batchesLoaded=[], reviewOrder=null, reviewDrafts={}, w = can('mapping.write');
+  var f = ListViewState.restore('mapping',{ search:'',status:'',salesOnly:false,page:1,pageSize:50,batchId:Store.get(shopeeBatchPreference())||'' },arg), sequence = 0, snapshot=null, snapshotRevision=0, refreshSequence=0, batchesLoaded=[], reviewOrder=null, reviewDrafts={}, w = can('mapping.write');
   f.pageSize=50;
   main.innerHTML = pageHead('Kanal Penjualan', 'Pemetaan SKU Shopee', (w?'<button class="btn" id="slImport">'+icon('upload')+'Impor</button>':'')+(can('export.run')?'<button class="btn pri" id="slExportSelected" disabled>'+icon('download')+'Ekspor (0)</button>':'')+'<details class="shopee-mapping-tools"><summary class="btn">Alat lainnya</summary><div class="shopee-mapping-tools-menu">'+(w?'<button class="btn" id="slRematch">Analisis ulang Tidak tersedia</button><button class="btn" id="slRestoreExport">Pulihkan persetujuan hasil ekspor</button><button class="btn" id="slMapGtin">Petakan GTIN satuan</button><button class="btn" id="slApproveStrong">Setujui kecocokan kuat</button>':'')+'<button class="btn" id="slRefresh">'+icon('refresh')+'Muat ulang</button></div></details><details class="shopee-review-activity"><summary id="slActivitySummary">Penyimpanan</summary><div class="panel shopee-activity-panel"><div id="slStrongStatus" class="hint" role="status" aria-live="polite"></div><div id="slReviewJobs" role="status" aria-live="polite"></div></div></details>', '') +
-    '<div class="shopee-workbar"><div id="slSummary" class="shopee-status-cards"></div><div class="toolbar shopee-filters"><div class="search">'+icon('search')+'<input class="in" id="slSearch" aria-label="Cari produk, variasi atau SKU" placeholder="Cari produk atau SKU" value="'+esc(f.search)+'"></div><select class="in" id="slStatus" aria-label="Status pemeriksaan"><option value="">Semua status</option><option value="verify">Perlu diverifikasi</option><option value="approved">Disetujui</option><option value="unavailable">Tidak tersedia</option></select></div><details class="shopee-list-settings"><summary class="btn">Filter & pilihan</summary><div class="shopee-list-settings-panel"><div class="shopee-batch-toolbar"><label for="slBatch">Unggahan</label><select class="in" id="slBatch"><option value="">Semua unggahan</option></select><button class="btn sm hidden" id="slOpenBatch" disabled>Lanjutkan impor</button></div>'+(can('export.run')?'<div class="shopee-selection-actions"><button class="btn sm ghost" id="slClearSelection" disabled>Bersihkan pilihan</button></div>':'')+'<details class="shopee-scope-details"><summary>Cakupan data penjualan</summary><div id="slSalesScope" class="hint"></div></details><div id="slMatchingInfo" class="hint" role="status"></div><div id="slPlacementAudit"></div></div></details></div>'+(can('export.run')?'<div class="shopee-selection-bar"><label class="shopee-all-label"><input type="checkbox" id="slSelectAll" disabled><span id="slSelectAllLabel">Pilih semua halaman</span></label><span id="slSelectionInfo" class="shopee-selection-note" role="status"></span></div>':'<div id="slSelectionInfo" role="status"></div>')+'<div id="slRows"></div>';
-  $('#slStatus',main).value=f.status;App.onLeave=function(){ListViewState.capture('mapping',f,$('#slSearch',main));};
+    '<div class="shopee-workbar"><div id="slSummary" class="shopee-status-cards"></div><div class="toolbar shopee-filters"><div class="search">'+icon('search')+'<input class="in" id="slSearch" aria-label="Cari produk, variasi atau SKU" placeholder="Cari produk atau SKU" value="'+esc(f.search)+'"></div><select class="in" id="slStatus" aria-label="Status pemeriksaan"><option value="">Semua status</option><option value="verify">Perlu diverifikasi</option><option value="approved">Disetujui</option><option value="unavailable">Tidak tersedia</option></select></div><details class="shopee-list-settings"><summary class="btn">Filter & pilihan</summary><div class="shopee-list-settings-panel"><div class="shopee-batch-toolbar"><label for="slBatch">Unggahan</label><select class="in" id="slBatch"><option value="">Semua unggahan</option></select><button class="btn sm hidden" id="slOpenBatch" disabled>Lanjutkan impor</button></div>'+(can('export.run')?'<div class="shopee-selection-actions"><button class="btn sm ghost" id="slClearSelection" disabled>Bersihkan pilihan</button></div>':'')+'<label class="shopee-all-label"><input type="checkbox" id="slSalesOnly"> Hanya variasi yang memiliki penjualan di Profiling</label><details class="shopee-scope-details"><summary>Cakupan data penjualan</summary><div id="slSalesScope" class="hint"></div></details><div id="slMatchingInfo" class="hint" role="status"></div><div id="slPlacementAudit"></div></div></details></div>'+(can('export.run')?'<div class="shopee-selection-bar"><label class="shopee-all-label"><input type="checkbox" id="slSelectAll" disabled><span id="slSelectAllLabel">Pilih semua halaman</span></label><span id="slSelectionInfo" class="shopee-selection-note" role="status"></span></div>':'<div id="slSelectionInfo" role="status"></div>')+'<div id="slRows"></div>';
+  $('#slStatus',main).value=f.status;$('#slSalesOnly',main).checked=!!f.salesOnly;App.onLeave=function(){ListViewState.capture('mapping',f,$('#slSearch',main));};
   function batchAction(){var pending=batchesLoaded.some(function(b){return b.id===f.batchId&&b.status!=='ready';}),button=$('#slOpenBatch',main);button.disabled=!pending||!w;button.classList.toggle('hidden',!pending||!w);}
-  function selectionInfo(){var count=Object.keys(SHOPEE_SELECTED).length,button=$('#slExportSelected',main);if(button){button.disabled=!count;button.innerHTML=icon('download')+'Ekspor ('+count+')';}var clear=$('#slClearSelection',main);if(clear)clear.disabled=!count;$$('[data-select-listing]',main).forEach(function(input){input.checked=!!SHOPEE_SELECTED[input.getAttribute('data-select-listing')];});var all=shopeeAllSelectionState(snapshot);['#slSelectAll','#slSelectPage'].forEach(function(selector){var cb=$(selector,main);if(cb){cb.disabled=!all.total||!can('export.run');cb.checked=all.checked;cb.indeterminate=all.indeterminate;cb.title='Seluruh variasi disetujui di semua halaman unggahan aktif, termasuk yang tersembunyi oleh pencarian.';}});var label=$('#slSelectAllLabel',main);if(label)label.textContent='Pilih semua halaman ('+all.total+' disetujui)';var info=$('#slSelectionInfo',main);if(info)info.textContent=count?count+' variasi dipilih di semua halaman.':'';}
+  function selectionInfo(){var count=Object.keys(SHOPEE_SELECTED).length,button=$('#slExportSelected',main);if(button){button.disabled=!count;button.innerHTML=icon('download')+'Ekspor ('+count+')';}var clear=$('#slClearSelection',main);if(clear)clear.disabled=!count;$$('[data-select-listing]',main).forEach(function(input){input.checked=!!SHOPEE_SELECTED[input.getAttribute('data-select-listing')];});var all=shopeeAllSelectionState(snapshot,f);['#slSelectAll','#slSelectPage'].forEach(function(selector){var cb=$(selector,main);if(cb){cb.disabled=!all.total||!can('export.run');cb.checked=all.checked;cb.indeterminate=all.indeterminate;cb.title='Seluruh variasi disetujui di semua halaman unggahan aktif, termasuk yang tersembunyi oleh pencarian.';}});var label=$('#slSelectAllLabel',main);if(label)label.textContent='Pilih semua halaman ('+all.total+' disetujui)';var info=$('#slSelectionInfo',main);if(info)info.textContent=count?count+' variasi dipilih di semua halaman.':'';}
 
   function renderJobs(){
     if(!currentView()||typeof ShopeeReviewJobs==='undefined')return;
@@ -24,7 +24,7 @@ Pages.mapping = function (main, arg) {
     $$('[data-save-retry]',box).forEach(function(b){b.onclick=function(){ShopeeReviewJobs.retry(jobs[Number(b.getAttribute('data-save-retry'))]);};});
     $$('[data-save-edit]',box).forEach(function(b){b.onclick=function(){var job=jobs[Number(b.getAttribute('data-save-edit'))];if(job.error&&job.error.code==='NETWORK')return toast('Klik Coba lagi dahulu untuk memastikan hasil permintaan sebelumnya.','warn');var draft=job.resume;api('shopee.get',{id:job.row.id},{silent:true}).then(function(fresh){draft=Object.assign({},fresh,draft,{version:fresh.version,target:null});if(!ShopeeReviewJobs.discard(job))return;shopeeReviewDialog(draft,function(){load();});}).catch(function(e){toast(e.message,'err');});};});
   }
-  if(typeof ShopeeReviewJobs!=='undefined')ShopeeReviewJobs.onChange=function(job){if(!currentView())return;snapshotRevision++;refreshSequence++;if(snapshot){if(job.state==='saved')ShopeeWorkspace.update(snapshot,job.updated);ShopeeReviewJobs.decorate(snapshot);if(job.state==='saved')FastReadCache.put(FastReadCache.key('shopee.workspace',{batchId:f.batchId,viewSchema:14}),snapshot);}load();};
+  if(typeof ShopeeReviewJobs!=='undefined')ShopeeReviewJobs.onChange=function(job){if(!currentView())return;snapshotRevision++;refreshSequence++;if(snapshot){if(job.state==='saved')ShopeeWorkspace.update(snapshot,job.updated);ShopeeReviewJobs.decorate(snapshot);if(job.state==='saved')FastReadCache.put(FastReadCache.key('shopee.workspace',{batchId:f.batchId,viewSchema:15}),snapshot);}load();};
   function load(cached,openId,force) {
     if(!currentView())return;if(typeof ShopeeReviewJobs!=='undefined')ShopeeReviewJobs.decorate(snapshot);renderJobs();ListViewState.save('mapping',f);App.shopeeState=Object.assign({},f);
     var mine = ++sequence, box = $('#slRows', main);
@@ -35,18 +35,18 @@ Pages.mapping = function (main, arg) {
       if (mine !== sequence || !currentView() || !$('#slRows', main)) return;
       var profileId=d.salesProfile&&d.salesProfile.id||'';
       if(SHOPEE_SALES_ID!==profileId){var valid=new Set(ShopeeWorkspace.approvedIds(snapshot));Object.keys(SHOPEE_SELECTED).forEach(function(id){if(!valid.has(id))delete SHOPEE_SELECTED[id];});SHOPEE_SALES_ID=profileId;}
-      $('#slSalesScope',main).textContent=d.salesProfile?'Fokus penjualan '+d.salesProfile.year+' · '+fmtNum(d.summary.all)+' variasi memiliki penjualan · '+fmtNum(d.excludedNoSales)+' variasi diabaikan. Sumber: '+d.salesProfile.source+' · Sheet3: nilai penjualan per produk, sama untuk variasi dari produk tersebut.':'';
+      $('#slSalesScope',main).textContent=d.salesProfile?fmtNum(d.allVariations)+' variasi tersedia · '+fmtNum(d.withSales)+' masuk profil penjualan '+d.salesProfile.year+(f.salesOnly?' · Filter penjualan aktif.':' · Semua variasi ditampilkan.')+' Sumber omzet: '+d.salesProfile.source+' · Sheet3: nilai penjualan per produk, sama untuk variasi dari produk tersebut. Tidak tercatat bukan berarti tidak memiliki penjualan terbaru.':'';
       var matching=snapshot&&snapshot.matching;if(matching)$('#slMatchingInfo',main).textContent='Analisis ulang '+matching.analyzed+' SKU tidak tersedia: '+matching.proposed+' usulan ditemukan untuk diverifikasi. Skor kecocokan bukan probabilitas.';
       var s = d.summary;
       var audit=snapshot&&snapshot.placementAudit;if(audit)$('#slPlacementAudit',main).innerHTML='<details class="hint" style="margin:8px 0"><summary>Audit SKU Induk: '+audit.ready+' / '+audit.total+' pemetaan disetujui siap diekspor'+(audit.issues.length?' · '+audit.issues.length+' perlu diperiksa':'')+'</summary>'+audit.issues.map(function(r){return '<p><b>'+esc(r.name)+'</b> · '+esc(r.variationName||'Tanpa variasi')+'<br>'+esc(r.reason)+'</p>';}).join('')+'</details>';
       $('#slSummary',main).innerHTML=shopeeStatusCards(s,f.status);
-      $$('[data-status-card]',main).forEach(function(button){button.onclick=function(){f.status=button.getAttribute('data-status-card');$('#slStatus',main).value=f.status;f.page=1;load();};});
+      $$('[data-status-card]',main).forEach(function(button){button.onclick=function(){f.status=button.getAttribute('data-status-card');$('#slStatus',main).value=f.status;$('#slSalesOnly',main).checked=!!f.salesOnly;f.page=1;load();};});
       d.rows.forEach(function(r){if(r.status!=='approved'||r.reviewJobState)delete SHOPEE_SELECTED[r.id];});
       var viewKey=JSON.stringify(f),previousWrap=$('.info-table-wrap',box),scrollTop=box.infoViewKey===viewKey&&previousWrap?previousWrap.scrollTop:0;box.infoViewKey=viewKey;
       box.innerHTML=d.rows.length?infoShopeeRows(d,w)+pager(d,function(p){f.page=p;load();}):emptyBox('Tidak ada produk','Ubah pencarian atau gunakan tombol Impor template.','search');
       var nextWrap=$('.info-table-wrap',box);if(nextWrap)nextWrap.scrollTop=scrollTop;
       $$('[data-select-listing]',box).forEach(function(input){input.onchange=function(){var id=input.getAttribute('data-select-listing'),row=d.rows.find(function(r){return r.id===id;});if(this.checked&&row&&row.status==='approved'&&!row.reviewJobState)SHOPEE_SELECTED[id]=true;else delete SHOPEE_SELECTED[id];selectionInfo();};});
-      var selectPage=$('#slSelectPage',box);if(selectPage)selectPage.onchange=function(){shopeeSelectAllApproved(snapshot,this.checked);selectionInfo();};
+      var selectPage=$('#slSelectPage',box);if(selectPage)selectPage.onchange=function(){shopeeSelectAllApproved(snapshot,this.checked,f);selectionInfo();};
       selectionInfo();
       bindInfoRows(box,d.rows,function(r){return infoShopeeDetail(r,w);},function(before){reviewOrder=null;reviewDrafts={};openReview(before);});
       function openReview(before){
@@ -63,7 +63,7 @@ Pages.mapping = function (main, arg) {
           if(phase!=='pending')ShopeeWorkspace.update(snapshot,updated);
           if(typeof ShopeeReviewJobs!=='undefined')ShopeeReviewJobs.decorate(snapshot);
           if(updated.status!=='approved'||phase==='pending')delete SHOPEE_SELECTED[updated.id];
-          if(phase!=='pending')FastReadCache.put(FastReadCache.key('shopee.workspace',{batchId:f.batchId,viewSchema:14}),snapshot);
+          if(phase!=='pending')FastReadCache.put(FastReadCache.key('shopee.workspace',{batchId:f.batchId,viewSchema:15}),snapshot);
           load();
           if(advance){
             var all=ShopeeWorkspace.page(snapshot,Object.assign({},f,{page:1,pageSize:snapshot.rows.length})).rows;
@@ -77,7 +77,7 @@ Pages.mapping = function (main, arg) {
       if(openId){var nextRow=d.rows.find(function(r){return r.id===openId;});openId=null;if(nextRow)openReview(nextRow);}
     }
     if(request)request.then(render).catch(function(e){if(mine===sequence)box.innerHTML=errBox(e.message);});
-    else {var params={batchId:f.batchId,viewSchema:14};var accept=function(data){if(mine!==sequence||!currentView())return;snapshot=data;if(typeof ShopeeReviewJobs!=='undefined')ShopeeReviewJobs.decorate(snapshot);render(ShopeeWorkspace.page(data,f));renderJobs();};var fetch=force?api('shopee.workspace',params).then(function(data){if(mine!==sequence||!currentView())return;FastReadCache.put(FastReadCache.key('shopee.workspace',params),data);accept(data);}):fastRead('shopee.workspace',params,accept);fetch.catch(function(e){if(mine===sequence&&$('#slRows',main))box.innerHTML=errBox(e.message);});}
+    else {var params={batchId:f.batchId,viewSchema:15};var accept=function(data){if(mine!==sequence||!currentView())return;snapshot=data;if(typeof ShopeeReviewJobs!=='undefined')ShopeeReviewJobs.decorate(snapshot);render(ShopeeWorkspace.page(data,f));renderJobs();};var fetch=force?api('shopee.workspace',params).then(function(data){if(mine!==sequence||!currentView())return;FastReadCache.put(FastReadCache.key('shopee.workspace',params),data);accept(data);}):fastRead('shopee.workspace',params,accept);fetch.catch(function(e){if(mine===sequence&&$('#slRows',main))box.innerHTML=errBox(e.message);});}
   }
   if($('#slImport',main))$('#slImport',main).onclick=function(){shopeeImportDialog(function(){App.go('mapping',{batchId:SHOPEE_BATCH_ID});});};
   async function approveStrong(button,gtinOnly,roundtripOnly){
@@ -94,7 +94,7 @@ Pages.mapping = function (main, arg) {
   async function rematchUnavailable(button){
     if(App.strongApproving)return;if(typeof ShopeeReviewJobs!=='undefined'&&ShopeeReviewJobs.pending())return toast('Tunggu antrean penyimpanan selesai dahulu.','warn');
     var wasDirty=typeof AppUpdate!=='undefined'&&AppUpdate.dirty;App.strongApproving=true;App.rematching=true;App.strongError=false;App.strongResult=null;button.disabled=true;if(typeof AppUpdate!=='undefined')AppUpdate.dirty=true;
-    try{var result=await shopeeRunRematch(f.batchId,function(message){if(currentView()){$('#slStrongStatus',main).textContent=message;renderJobs();}});App.strongResult=result;if(currentView()){$('#slStrongStatus',main).textContent=result.proposed+' usulan siap diperiksa · '+result.needsPackage+' perlu membuat MP/BD saat persetujuan · '+result.skipped+' dilewati. Tidak ada persetujuan otomatis.';snapshot=null;f.status='verify';f.search='';$('#slSearch',main).value='';$('#slStatus',main).value=f.status;f.page=1;load(null,null,true);}}
+    try{var result=await shopeeRunRematch(f.batchId,function(message){if(currentView()){$('#slStrongStatus',main).textContent=message;renderJobs();}});App.strongResult=result;if(currentView()){$('#slStrongStatus',main).textContent=result.proposed+' usulan siap diperiksa · '+result.needsPackage+' perlu membuat MP/BD saat persetujuan · '+result.skipped+' dilewati. Tidak ada persetujuan otomatis.';snapshot=null;f.status='verify';f.search='';$('#slSearch',main).value='';$('#slStatus',main).value=f.status;$('#slSalesOnly',main).checked=!!f.salesOnly;f.page=1;load(null,null,true);}}
     catch(e){App.strongError=true;if(currentView()){$('#slStrongStatus',main).textContent='Analisis terhenti: '+e.message;snapshot=null;load(null,null,true);}}
     finally{App.strongApproving=false;App.rematching=false;if(typeof AppUpdate!=='undefined')AppUpdate.dirty=wasDirty;if(currentView()){button.disabled=false;renderJobs();}}
   }
@@ -102,39 +102,46 @@ Pages.mapping = function (main, arg) {
   $('#slRefresh',main).onclick=function(){refreshSequence++;snapshot=null;load(null,null,true);};
   $('#slSearch', main).oninput = debounce(function (e) { f.search = e.target.value; f.page = 1; load(); }, 80);
   $('#slStatus', main).onchange = function (e) { f.status = e.target.value; f.page = 1; load(); };
-  if($('#slSelectAll',main))$('#slSelectAll',main).onchange=function(){if(!snapshot)return;shopeeSelectAllApproved(snapshot,this.checked);selectionInfo();};
+  $('#slSalesOnly',main).onchange=function(){f.salesOnly=this.checked;f.page=1;SHOPEE_SELECTED=Object.create(null);reviewOrder=null;load();};
+  if($('#slSelectAll',main))$('#slSelectAll',main).onchange=function(){if(!snapshot)return;shopeeSelectAllApproved(snapshot,this.checked,f);selectionInfo();};
   if($('#slExportSelected',main))$('#slExportSelected',main).onclick=function(){shopeeSelectedDownloadDialog(selectionInfo);};
   if($('#slClearSelection',main))$('#slClearSelection',main).onclick=function(){SHOPEE_SELECTED=Object.create(null);load();};
   api('shopee.batchList',{}, {silent:true}).then(function(batches){if(!currentView()||!$('#slBatch',main))return;batchesLoaded=batches;var saved=arg&&Object.prototype.hasOwnProperty.call(arg,'batchId')?arg.batchId:Store.get(shopeeBatchPreference());var previousBatch=f.batchId;f.batchId=batches.some(function(b){return b.id===saved;})?saved:'';$('#slBatch',main).innerHTML='<option value="">Semua unggahan</option>'+batches.map(function(b){return '<option value="'+esc(b.id)+'">'+esc(b.store+' · '+b.name)+' · '+b.imported+'/'+b.total+'</option>';}).join('');$('#slBatch',main).value=f.batchId;shopeeBatchRemember(f.batchId);batchAction();if(previousBatch!==f.batchId){refreshSequence++;snapshot=null;load();}}).catch(function(e){if(currentView()&&$('#slRows',main))$('#slRows',main).innerHTML=errBox(e.message);});
   $('#slBatch',main).onchange=function(){refreshSequence++;snapshot=null;f.batchId=this.value;shopeeBatchRemember(f.batchId);SHOPEE_WORKFILE=null;SHOPEE_SELECTED=Object.create(null);f.page=1;$('#slOpenBatch',main).disabled=!f.batchId;load();};
   $('#slOpenBatch',main).onclick=function(){if(f.batchId)shopeeResumeBatch(f.batchId,function(){refreshSequence++;snapshot=null;load();});};
-  App.refreshData=function(){var currentBatch=f.batchId,revision=snapshotRevision,request=++refreshSequence;return api('shopee.workspace',{batchId:currentBatch,viewSchema:14},{silent:true,quiet:true}).then(function(data){if(!currentView()||f.batchId!==currentBatch||revision!==snapshotRevision||request!==refreshSequence)return;snapshot=data;FastReadCache.put(FastReadCache.key('shopee.workspace',{batchId:currentBatch,viewSchema:14}),data);var valid=new Set(ShopeeWorkspace.approvedIds(data));Object.keys(SHOPEE_SELECTED).forEach(function(id){if(!valid.has(id))delete SHOPEE_SELECTED[id];});load();});};
+  App.refreshData=function(){var currentBatch=f.batchId,revision=snapshotRevision,request=++refreshSequence;return api('shopee.workspace',{batchId:currentBatch,viewSchema:15},{silent:true,quiet:true}).then(function(data){if(!currentView()||f.batchId!==currentBatch||revision!==snapshotRevision||request!==refreshSequence)return;snapshot=data;FastReadCache.put(FastReadCache.key('shopee.workspace',{batchId:currentBatch,viewSchema:15}),data);var valid=new Set(ShopeeWorkspace.approvedIds(data));Object.keys(SHOPEE_SELECTED).forEach(function(id){if(!valid.has(id))delete SHOPEE_SELECTED[id];});load();});};
   load();
 };
 
 function shopeeImportDialog(done) {
-  var m = modal('<h3>Unggah template Shopee</h3><p>Pilih file .xlsx dari menu mass edit Shopee. Susunan kolom, petunjuk, dan format asli akan dipertahankan saat diunduh.</p><label class="f">Toko / akun</label><input class="in w100" id="siStore" value="Meirista"><label class="f">Template mass edit (.xlsx)</label><input class="in w100" id="siFile" type="file" accept=".xlsx"><div id="siInfo" class="hint"></div><div id="siError"></div><div class="row" style="margin-top:16px"><button class="btn pri" id="siGo" disabled>Tampilkan & cocokkan SKU</button><button class="btn" data-close id="siCancel">Batal</button></div>');
-  var fileState, reading = 0, running = false;
-  $('#siFile', m).onchange = function () {
-    fileState = null; $('#siGo', m).disabled = true; $('#siError', m).innerHTML = ''; var seq = ++reading, file = this.files[0]; if (!file) return;
-    if (!/\.xlsx$/i.test(file.name)) { $('#siError', m).innerHTML = errBox('Gunakan template asli berformat .xlsx.'); return; }
-    if (!window.XLSX || !window.JSZip) return toast('Pustaka Excel belum termuat. Muat ulang halaman.', 'err');
-    var rd = new FileReader(); rd.onerror = function () { $('#siError', m).innerHTML = errBox('File tidak dapat dibaca.'); };
-    rd.onload = function () {
-      if (seq !== reading) return;
-      try {
-        fileState=shopeeReadTemplate(rd.result,file.name);var found={rows:fileState.rows};
-        $('#siInfo', m).textContent = fmtNum(found.rows.length) + ' variasi siap dicocokkan dengan master SKU.'; $('#siGo', m).disabled = false;
-      } catch (e) { $('#siError', m).innerHTML = errBox(e.message); }
-    }; rd.readAsArrayBuffer(file);
+  var m=modal('<h3>Unggah template Shopee</h3><p>Pilih satu atau beberapa file .xlsx mass edit Shopee. Setiap template asli disimpan dan progres impor dapat dilanjutkan setelah refresh.</p><label class="f">Toko / akun</label><input class="in w100" id="siStore" value="Meirista"><label class="f">Template mass edit (.xlsx)</label><input class="in w100" id="siFile" type="file" accept=".xlsx" multiple><div id="siInfo" class="hint" role="status" aria-live="polite"></div><div id="siError"></div><div class="row" style="margin-top:16px"><button class="btn pri" id="siGo" disabled>Tampilkan & cocokkan SKU</button><button class="btn" data-close id="siCancel">Tutup</button></div>');
+  var fileStates=[],reading=0,running=false;
+  $('#siFile',m).onchange=async function(){
+    fileStates=[];$('#siGo',m).disabled=true;$('#siError',m).innerHTML='';var seq=++reading,files=Array.from(this.files||[]);if(!files.length)return;
+    if(!window.XLSX||!window.JSZip)return toast('Pustaka Excel belum termuat. Muat ulang halaman.','err');
+    try{
+      var parsed=[];
+      for(var i=0;i<files.length;i++){
+        if(!m.isConnected||seq!==reading)return;
+        var file=files[i];if(!/\.xlsx$/i.test(file.name))throw new Error('Gunakan template asli .xlsx: '+file.name);if(file.size>10*1024*1024)throw new Error(file.name+': maksimal 10 MB per file.');
+        $('#siInfo',m).textContent='Membaca '+(i+1)+' / '+files.length+' · '+file.name;
+        var buffer=await file.arrayBuffer();parsed.push(shopeeReadTemplate(buffer,file.name));
+      }
+      var summary=shopeeValidateImportFiles(parsed);if(!m.isConnected||seq!==reading)return;fileStates=parsed;
+      $('#siInfo',m).textContent=summary.files+' file · '+fmtNum(summary.unique)+' variasi unik · '+fmtNum(summary.total)+' baris'+(summary.duplicates?' ('+summary.duplicates+' baris sama di beberapa file).':'.')+' Semua variasi ditampilkan; filter penjualan tersedia di daftar.';$('#siGo',m).disabled=false;
+    }catch(e){if(m.isConnected&&seq===reading){$('#siError',m).innerHTML=errBox(e.message);$('#siInfo',m).textContent='Belum diimpor. Periksa file yang dipilih.';}}
   };
-  $('#siGo', m).onclick = function () {
-    if (running || !fileState) return; var store = $('#siStore', m).value.trim(); if (!store) return toast('Isi toko/akun.', 'err');
-    running = true; fileState.store = store; fileState.views = []; var offset = 0;
-    ['siGo', 'siFile', 'siStore', 'siCancel'].forEach(function (k) { $('#' + k, m).disabled = true; });
-    $('#siInfo',m).textContent='Menyimpan template asli secara privat…';
-    if(fileState.buffer.byteLength>10*1024*1024){running=false;$('#siError',m).innerHTML=errBox('Template maksimal 10 MB.');['siGo','siFile','siStore','siCancel'].forEach(function(k){$('#'+k,m).disabled=false;});return;}
-    api('shopee.batchCreate',{store:store,fileName:fileState.name,base64:shopeeTemplateBase64(fileState.buffer),rows:fileState.rows,requestKey:uid()},{silent:true}).then(function(batch){m.close();shopeeResumeBatch(batch.id,done);}).catch(function(e){running=false;['siGo','siFile','siStore','siCancel'].forEach(function(k){$('#'+k,m).disabled=false;});$('#siError',m).innerHTML=errBox(e.message);});
+  $('#siGo',m).onclick=async function(){
+    if(running||!fileStates.length)return;var store=$('#siStore',m).value.trim();if(!store)return toast('Isi toko/akun.','err');
+    running=true;var dirty=typeof AppUpdate!=='undefined'&&AppUpdate.dirty;if(typeof AppUpdate!=='undefined')AppUpdate.dirty=true;
+    ['siGo','siFile','siStore'].forEach(function(k){$('#'+k,m).disabled=true;});
+    try{
+      var imported=await shopeeImportFiles(fileStates,store,function(message){if(m.isConnected)$('#siInfo',m).textContent=message;},function(){return m.isConnected;});
+      if(!imported)return;
+      if(imported.length>1){SHOPEE_WORKFILE=null;shopeeBatchRemember('');}else{SHOPEE_WORKFILE=fileStates[0];SHOPEE_WORKFILE.batchId=imported[0].id;shopeeBatchRemember(imported[0].id);}
+      if(m.isConnected)m.close();done();
+    }catch(e){if(m.isConnected){$('#siError',m).innerHTML=errBox(e.message+' Progres yang sudah tersimpan dapat dilanjutkan melalui Filter & pilihan → Unggahan.');['siGo','siFile','siStore'].forEach(function(k){$('#'+k,m).disabled=false;});}}
+    finally{running=false;if(typeof AppUpdate!=='undefined')AppUpdate.dirty=dirty;}
   };
 }
 

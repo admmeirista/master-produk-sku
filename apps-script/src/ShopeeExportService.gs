@@ -30,5 +30,18 @@ function shopeeExportPrepare_(p){
     const template=batch.BatchID===p.loadedTemplateId?shopeeBatchView_(batch):shopeeBatchGet_({id:batch.BatchID});
     return {rows:selection.rows,template};
   }
-  throw new AppError('Template asli yang sesuai belum tersedia. Pilih file asli Shopee di sini, lalu ulangi unduh.',[],'TEMPLATE_REQUIRED');
+  // Beberapa unggahan tetap memakai template masing-masing; satu variasi diekspor sekali.
+  const remaining=new Set(selection.rows.map(r=>r.id)),files=[];
+  for(const batch of batches){
+    if(!remaining.size)break;
+    if(!selection.rows.some(r=>remaining.has(r.id)&&r.store===batch.StoreAccount))continue;
+    const source=shopeeBatchManifest_(batch),index={};source.rows.forEach(r=>index[JSON.stringify([String(r.productId),String(r.variationId||'')])]=r);
+    const rows=selection.rows.filter(r=>remaining.has(r.id)&&r.store===batch.StoreAccount&&shopeeSourceMatches_(index[JSON.stringify([r.productId,r.variationId])]||{},r));
+    if(!rows.length)continue;
+    const shapes=ShopeePlacement.inspect(source.rows);
+    rows.forEach(r=>{r.listingShape=ShopeePlacement.withParents(shapes[r.productId],r.listingShape&&r.listingShape.masterParentSkus);r.exportPreview=ShopeePlacement.preview(r.listingShape,r.target);if(!r.exportPreview.ready)throw new AppError('Bentuk variasi listing '+r.productId+' belum pasti. '+r.exportPreview.reason);remaining.delete(r.id);});
+    files.push({template:shopeeBatchView_(batch),ids:rows.map(r=>r.id)});
+  }
+  if(!remaining.size)return {rows:selection.rows,files};
+  throw new AppError(remaining.size+' variasi belum memiliki template asli yang sesuai. Pilih file asli terbaru, lalu ulangi unduh.',[],'TEMPLATE_REQUIRED');
 }

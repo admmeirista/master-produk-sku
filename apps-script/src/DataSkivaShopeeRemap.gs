@@ -20,7 +20,7 @@ function remapSkivaShopeeColours_(user,options) {
   const all=db_('SHOPEE_LISTINGS').rows(),batch=db_('SHOPEE_BATCHES').rows().filter(b=>b.Status==='ready'&&b.StoreAccount==='Meirista').sort((a,b)=>String(b.CreatedAt).localeCompare(String(a.CreatedAt)))[0];
   if(!batch)throw new AppError('Template Shopee aktif belum tersedia.');
   const manifest=shopeeBatchManifest_(batch),source=new Map(manifest.rows.map(r=>[shopeeKey_(batch.StoreAccount,r.productId,r.variationId),r]));
-  const scope=options.salesOnly?shopeeSalesScope_(all,all).rows:all;
+  const scope=options.salesOnly?shopeeSalesScope_(all,all,true).rows:all;
   const scoped=scope.filter(r=>r.StoreAccount==='Meirista'&&source.has(shopeeKey_(r.StoreAccount,r.ExternalProductId,r.ExternalVariationId))&&/\bskiva\b/i.test(r.ListingName)&&/lipsti(?:c?k|k)/i.test(r.ListingName));
   const proposed=[],ambiguous=[],created=[],originals=new Map(scoped.map(r=>[r.ListingID,JSON.stringify([r.ExternalProductId,r.ExternalVariationId,r.ListingName,r.VariationName,r.ExternalParentSku,r.ExternalSku,r.ExternalGTIN,r.Price,r.Stock])])),mixedSku='PRD000027-001';
   scoped.forEach(r=>{

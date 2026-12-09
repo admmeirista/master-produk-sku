@@ -1,7 +1,7 @@
 <script>
 var SHOPEE_SELECTED=Object.create(null);
-function shopeeSelectAllApproved(data,checked){SHOPEE_SELECTED=Object.create(null);if(checked)ShopeeWorkspace.approvedIds(data).forEach(function(id){SHOPEE_SELECTED[id]=true;});}
-function shopeeAllSelectionState(data){var ids=data?ShopeeWorkspace.approvedIds(data):[],selected=ids.filter(function(id){return !!SHOPEE_SELECTED[id];}).length;return {total:ids.length,selected:selected,checked:!!ids.length&&selected===ids.length,indeterminate:selected>0&&selected<ids.length};}
+function shopeeSelectAllApproved(data,checked,filter){SHOPEE_SELECTED=Object.create(null);if(checked)ShopeeWorkspace.approvedIds(data,filter).forEach(function(id){SHOPEE_SELECTED[id]=true;});}
+function shopeeAllSelectionState(data,filter){var ids=data?ShopeeWorkspace.approvedIds(data,filter):[],selected=ids.filter(function(id){return !!SHOPEE_SELECTED[id];}).length;return {total:ids.length,selected:selected,checked:!!ids.length&&selected===ids.length,indeterminate:selected>0&&selected<ids.length};}
 function shopeeIOImportCard(){return can('mapping.write')?'<div class="panel shopee-io-card"><h3>Template mass update Shopee</h3><p>Unggah file .xlsx asli untuk memperbarui daftar produk dan variasi Shopee. Pemeriksaan pasangan SKU dilakukan di Pemetaan SKU Shopee.</p><button class="btn pri" id="ioShopeeImport">'+icon('upload')+'Unggah template Shopee</button><div id="ioShopeeBatches"></div></div>':'';}
 function shopeeBindIOImport(main){shopeeBatchHistory(main);if($('#ioShopeeImport',main))$('#ioShopeeImport',main).onclick=function(){shopeeImportDialog(function(){App.go('mapping',{batchId:SHOPEE_BATCH_ID});});};}
 function shopeeStatusCards(summary,current){
@@ -42,6 +42,23 @@ function shopeeSelectedPlan(file,rows){
   var plan=shopeeExportChanges(file,results);plan.selectedRows=selectedRows;return plan;
 }
 var SHOPEE_EXPORTING=false;
+async function shopeeBuildSelectedDownload(result,file,progress){
+  if(result.files&&result.files.length){
+    var zip=new JSZip();
+    for(var i=0;i<result.files.length;i++){
+      var part=result.files[i];progress('Menyiapkan Excel '+(i+1)+' / '+result.files.length+'…');
+      var source=shopeeBatchFile(await api('shopee.batchGet',{id:part.template.id},{silent:true})),ids=new Set(part.ids),rows=result.rows.filter(function(r){return ids.has(r.id);}),plan=shopeeSelectedPlan(source,rows);
+      var blob=await shopeePatchWorkbook(source,plan.changes,plan.selectedRows),name=(i+1)+'_'+source.name.replace(/[\\/:*?"<>|]/g,'_').replace(/\.xlsx$/i,'')+'_SKU_terpilih_'+rows.length+'.xlsx';
+      zip.file(name,await blob.arrayBuffer());
+    }
+    return {blob:await zip.generateAsync({type:'blob'}),name:'Shopee_SKU_terpilih_'+result.rows.length+'.zip'};
+  }
+  if(result.template){if(result.template.base64)file=shopeeBatchFile(result.template);else if(!file||file.batchId!==result.template.id)throw new Error('Template belum termuat. Coba unduh lagi.');SHOPEE_WORKFILE=file;}
+  if(!file)throw new Error('Pilih template asli untuk melanjutkan unduh.');
+  progress('Membuat file Excel dengan format template Shopee…');
+  var plan=shopeeSelectedPlan(file,result.rows);
+  return {blob:await shopeePatchWorkbook(file,plan.changes,plan.selectedRows),name:file.name.replace(/\.xlsx$/i,'')+'_SKU_terpilih_'+result.rows.length+'.xlsx'};
+}
 function shopeeExportIssueGroups(details){
   var groups=new Map();(details||[]).forEach(function(r){if(!r.productId)return;var key=String(r.productId),g=groups.get(key);if(!g){g={productId:key,name:r.name||'',rows:[],reasons:[],parents:[]};groups.set(key,g);}g.rows.push(r);if(r.reason&&g.reasons.indexOf(r.reason)<0)g.reasons.push(r.reason);(r.parentSkus||[]).forEach(function(p){if(g.parents.indexOf(p)<0)g.parents.push(p);});});return Array.from(groups.values());
 }
@@ -56,13 +73,10 @@ function shopeeSelectedDownloadDialog(done){
     $('#sxDescription',m).textContent=ids.length+' variasi terpilih. File diunduh setelah SKU dan template diperiksa.';$('#sxInfo',m).textContent='Memeriksa SKU dan mengambil template asli…';$('#sxError',m).innerHTML='';$('#sxReady',m).classList.add('hidden');$('#sxRetry',m).classList.add('hidden');$('#sxReference',m).classList.add('hidden');
     api('shopee.exportPrepare',{ids:ids,batchId:SHOPEE_BATCH_ID||'',loadedTemplateId:file&&file.batchId||'',localReference:!!file&&!file.batchId},{silent:true}).then(function(result){
       if(!m.isConnected)return null;
-      if(result.template){if(result.template.base64)file=shopeeBatchFile(result.template);else if(!file||file.batchId!==result.template.id)throw new Error('Template belum termuat. Coba unduh lagi.');SHOPEE_WORKFILE=file;}
-      if(!file)throw new Error('Pilih template asli untuk melanjutkan unduh.');
-      $('#sxInfo',m).textContent='Membuat file Excel dengan format template Shopee…';
-      var plan=shopeeSelectedPlan(file,result.rows);return shopeePatchWorkbook(file,plan.changes,plan.selectedRows);
-    }).then(function(blob){
-      if(!blob||!m.isConnected)return;
-      var url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=file.name.replace(/\.xlsx$/i,'')+'_SKU_terpilih_'+ids.length+'.xlsx';document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(url);},30000);m.close();toast(ids.length+' variasi berhasil diunduh dalam format Shopee.','ok');
+      return shopeeBuildSelectedDownload(result,file,function(message){if(m.isConnected)$('#sxInfo',m).textContent=message;});
+    }).then(function(download){
+      if(!download||!m.isConnected)return;
+      var url=URL.createObjectURL(download.blob),a=document.createElement('a');a.href=url;a.download=download.name;document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(url);},30000);m.close();toast(ids.length+' variasi berhasil diunduh dalam format Shopee.','ok');
     }).catch(function(e){if(!m.isConnected)return;var groups=e.code==='EXPORT_REVIEW_REQUIRED'?shopeeExportIssueGroups(e.details):[];$('#sxInfo',m).textContent=groups.length?groups.length+' listing perlu diperiksa. File belum diunduh.':'File belum diunduh.';$('#sxError',m).innerHTML=groups.length?shopeeExportIssuesHtml(groups):errBox(e.message);$('#sxRetry',m).classList.remove('hidden');$('#sxReference',m).classList.toggle('hidden',!!groups.length);
       if(groups.length){$$('[data-export-review]',m).forEach(function(b){b.onclick=function(){var group=groups[Number(b.getAttribute('data-export-review'))];m.close();App.go('mapping',{search:group.productId,status:'',kind:'',withStock:false,page:1});};});var blocked=new Set(e.details.map(function(r){return r.id;})),readyIds=ids.filter(function(id){return !blocked.has(id);});if(readyIds.length&&readyIds.length<ids.length){$('#sxReady',m).textContent='Ekspor '+readyIds.length+' variasi lainnya';$('#sxReady',m).classList.remove('hidden');$('#sxReady',m).onclick=function(){ids=readyIds;run();};}}
     }).finally(function(){SHOPEE_EXPORTING=false;if(done)done();});

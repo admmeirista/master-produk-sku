@@ -84,13 +84,13 @@ function shopeeDisplayStatus_(r, catalog) {
 }
 function shopeeList_(f) {
   const salesProfile=shopeeSalesProfile_();
-  const cacheKey = 'sl9:' + (salesProfile?salesProfile.id:'all') + ':' + dataVersion_() + ':' + shopeeSignature_(f || {});
+  const cacheKey = 'sl10:' + (salesProfile?salesProfile.id:'all') + ':' + dataVersion_() + ':' + shopeeSignature_(f || {});
   const cached = cacheGetBig_(cacheKey); if (cached) return cached;
   f = f || {}; const catalog = shopeeCatalog_(), q = String(f.search || '').toLowerCase(), summary = { all: 0, unmapped: 0, suggested: 0, needs_review: 0, approved: 0, mismatch: 0, ignored: 0 }, stores = new Set();
   let batchKeys=null,batchStore='';
   if(f.batchId){const batch=shopeeBatchRecord_(f.batchId);batchStore=batch.StoreAccount;batchKeys=new Set(shopeeBatchManifest_(batch).rows.map(r=>shopeeKey_(batchStore,r.productId,r.variationId)));}
   let all = db_('SHOPEE_LISTINGS').rows().filter((r) => { stores.add(r.StoreAccount); return (!f.store || r.StoreAccount === f.store)&&(!batchKeys||batchKeys.has(shopeeKey_(r.StoreAccount,r.ExternalProductId,r.ExternalVariationId))); });
-  const scoped=shopeeSalesScope_(all,db_('SHOPEE_LISTINGS').rows());all=scoped.rows;
+  const scoped=shopeeSalesScope_(all,db_('SHOPEE_LISTINGS').rows(),f.salesOnly===true);all=scoped.rows;
   summary.verify = 0; summary.unavailable = 0;
   all.forEach((r) => { summary.all++; summary[shopeeStatus_(r, catalog)]++; const st = shopeeDisplayStatus_(r, catalog); if (st !== 'approved') summary[st]++; });
   if (['verify', 'unavailable'].includes(f.status)) { all = all.filter((r) => shopeeDisplayStatus_(r, catalog) === f.status); f = Object.assign({}, f, { status: '' }); }
@@ -185,8 +185,8 @@ function shopeeExport_(p) {
 function shopeeExportSelected_(p,maxIds) {
   const limit=maxIds||200;
   if(!Array.isArray(p.ids)||!p.ids.length||p.ids.length>limit||p.ids.some((id)=>typeof id!=='string'||!id)||new Set(p.ids).size!==p.ids.length)throw new AppError('Pilih 1–'+limit+' identitas listing yang unik.');
-  const T=db_('SHOPEE_LISTINGS'),catalog=shopeeCatalog_(p.ids.map(id=>(T.byId(id)||{}).TargetSku)),rows=[],rejected=[],allowed=new Set(shopeeSalesScope_(T.rows()).rows.map(r=>r.ListingID));
-  p.ids.forEach((id)=>{const r=T.byId(id);if(!r||!allowed.has(id)||shopeeStatus_(r,catalog)!=='approved'){rejected.push({id,reason:!allowed.has(id)?'Listing diabaikan sesuai profil penjualan.':r?'Status bukan Disetujui atau master telah berubah.':'Listing tidak ditemukan.'});return;}rows.push(shopeeView_(r,catalog));});
+  const T=db_('SHOPEE_LISTINGS'),catalog=shopeeCatalog_(p.ids.map(id=>(T.byId(id)||{}).TargetSku)),rows=[],rejected=[];
+  p.ids.forEach((id)=>{const r=T.byId(id);if(!r||shopeeStatus_(r,catalog)!=='approved'){rejected.push({id,reason:r?'Status bukan Disetujui atau master telah berubah.':'Listing tidak ditemukan.'});return;}rows.push(shopeeView_(r,catalog));});
   return {rows,rejected};
 }
 function shopeeReview_(user, p) {
