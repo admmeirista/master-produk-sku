@@ -176,7 +176,7 @@ const ROUTES = {
 function api(token, action, payload) {
   try {
     resetDbCache_();
-    if (action === 'ping') return { ok: true, data: { pong: true } };
+    if (action === 'ping') return { ok: true, data: { pong: true, maintenance:{version:DATA_MIGRATION_VERSION_,verified:PropertiesService.getScriptProperties().getProperty('migration_receipt_'+DATA_MIGRATION_VERSION_)==='1'} } };
     autoSchema_();
     resetDbCache_();
     if (action === 'auth.login') return { ok: true, data: login_(payload && payload.email, payload && payload.password) };
@@ -294,13 +294,14 @@ function autoSchema_() {
 }
 
 /** Naikkan bila ensureData_ / DATA_JOBS_ membawa migrasi data baru (memicu pembaruan otomatis sekali). */
-const DATA_MIGRATION_VERSION_ = 27;
+const DATA_MIGRATION_VERSION_ = 28;
 
 /**
  * Import data sekali jalan (mis. katalog pemasok) lewat jalur import produk biasa: tercatat di Riwayat import & audit
  * atas nama admin. Penanda Script Property dicek di dalam kunci → tidak pernah jalan dua kali; import ulang pun aman.
  */
 const DATA_JOBS_ = [
+  { id:'job_skiva_series21_20261209', receiptVersion:28, run:(user)=>updateSkivaLipstick21_(user) },
   { id: 'job_mandom_2026', fileName: 'Import_Produk_Mandom_2026.xlsx', rows: () => MANDOM_2026_ROWS_ },
   // ulang (aman): melengkapi SKU yang barcode internalnya diganti GTIN pabrik — sisanya dilewati
   { id: 'job_mandom_2026b', fileName: 'Import_Produk_Mandom_2026.xlsx (ulang)', rows: () => MANDOM_2026_ROWS_ },
@@ -353,7 +354,10 @@ function runDataJobs_() {
       (rep) => {
         if (!rep) return;
         if (rep.done === false) pending = true; // sebagian tersimpan; sisanya pada eksekusi berikutnya
-        else props.setProperty(job.id, '1'); // hanya setelah data tersimpan
+        else {
+          props.setProperty(job.id, '1'); // hanya setelah data tersimpan
+          if(job.receiptVersion&&rep.verified===true)props.setProperty('migration_receipt_'+job.receiptVersion,'1');
+        }
         bumpDataVersion_();
         console.log(job.id + ': ' + JSON.stringify(job.run ? rep : { created: rep.created, skipped: rep.skipped, errors: rep.errorCount }));
       }
