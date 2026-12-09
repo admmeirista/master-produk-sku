@@ -29,12 +29,12 @@ function correctCussonsPowderMaster_(user) {
   plans.forEach(x=>{const v=V.byId(x.id),bc=B.byId(x.barcodeId);if(!v||v.SKU!==x.sku||String(v.GTIN)!==x.gtin||(v.InternalBarcode||'')!==x.internal||v.Status!==x.oldStatus||variantDisplayName_(v)!==x.expected||!v.VariantAttributes.some(a=>normalizeName(a.name)==='berat isi'&&a.value===x.grams+' gr')||bc.Code!==x.gtin||bc.VariantID!==x.id||bc.Status!=='ACTIVE')throw new AppError('Verifikasi pasangan '+x.gtin+' gagal; koreksi dibatalkan.');
     const note='Koreksi master 2026-12-09: '+x.expected+'; acuan tabel pengguna.';if(!String(bc.Notes||'').includes(note)){const before=bc.Notes||'';B.update(bc,{Notes:(before?before+' | ':'')+note});audit_(user.email,'barcode.labelCorrection','barcode',bc.BarcodeID,{code:bc.Code,note:before},{code:bc.Code,note:bc.Notes},{variantId:v.VariantID,sku:v.SKU});}
   });
-  // Correct generated package labels only when the old complete item name is present.
+  // Correct generated MP labels only; a custom BD label can describe several sizes ambiguously.
   // Scan the original text once so a 30->100 replacement cannot cascade into 100->350.
   const byId=indexBy_(plans,'id'),components=db_('BUNDLE_COMPONENTS').filter(c=>c.Status===STATUS.ACTIVE),packageLabels=[],packageLabelConflicts=[];
   const weight=b=>Math.max(0,...components.filter(c=>c.BundleID===b.BundleID&&byId[c.VariantID]).map(c=>Number((byId[c.VariantID].oldName.match(/(\d+)\s*gr\b/)||[])[1])||0));
   bundles.slice().sort((a,b)=>weight(b)-weight(a)).forEach(b=>{
-    if(!['MULTIPACK','MIXED'].includes(b.BundleType)||[STATUS.ARCHIVED,STATUS.DELETED].includes(b.Status))return;
+    if(b.BundleType!=='MULTIPACK'||[STATUS.ARCHIVED,STATUS.DELETED].includes(b.Status))return;
     const lines=components.filter(c=>c.BundleID===b.BundleID).sort((a,b)=>a.SortOrder-b.SortOrder),names={};lines.forEach(c=>{const x=byId[c.VariantID];if(x&&x.oldName!==x.expected)names[x.oldName]=x.expected;});
     const keys=Object.keys(names).sort((a,b)=>b.length-a.length),text=String(b.BundleName||'');let name='',i=0;while(i<text.length){const hit=keys.find(k=>text.startsWith(k,i));if(hit){name+=names[hit];i+=hit.length;}else name+=text[i++];}
     if(name===text||name.length>120)return;
