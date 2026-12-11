@@ -294,7 +294,7 @@ function autoSchema_() {
 }
 
 /** Naikkan bila ensureData_ / DATA_JOBS_ membawa migrasi data baru (memicu pembaruan otomatis sekali). */
-const DATA_MIGRATION_VERSION_ = 30;
+const DATA_MIGRATION_VERSION_ = 31;
 
 /**
  * Import data sekali jalan (mis. katalog pemasok) lewat jalur import produk biasa: tercatat di Riwayat import & audit
@@ -332,6 +332,7 @@ const DATA_JOBS_ = [
   { id: 'job_shopee_sales_20261116', run: (user) => shopeeSalesSeed_(user) },
   { id: 'job_shopee_template_20261116', run: (user) => shopeeOriginalTemplateSeed_(user) },
   { id: 'job_shopee_sales_sheet3_20261117', run: (user) => shopeeSalesSeed_(user) },
+  { id:'job_shopee_deactivate_unlinked_20261211', receiptVersion:31, run:(user)=>db_('SHOPEE_LISTINGS').rows().length?deactivateUnlinkedShopeeCatalog_(user):{skipped:true} },
 ];
 /** Mengembalikan false bila masih ada job yang belum selesai (batas waktu ±4 menit per eksekusi; dilanjutkan berikutnya). */
 function runDataJobs_() {

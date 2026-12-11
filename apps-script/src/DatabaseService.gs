@@ -145,10 +145,15 @@ class Table_ {
     // Tabel listing baru dapat langsung menerima ribuan baris. Range Sheets tidak boleh melampaui grid.
     const maxRows = this.sheet.getMaxRows();
     if (this._last > maxRows) this.sheet.insertRowsAfter(maxRows, this._last - maxRows);
-    dirty
+    const updates = dirty
       .filter((r) => r._r <= this._origLast)
-      .sort((a, b) => a._r - b._r)
-      .forEach((r) => this.sheet.getRange(r._r, 1, 1, this.cols.length).setValues([this.toRow_(r)]));
+      .sort((a, b) => a._r - b._r);
+    if(this._bulkUpdates&&updates.length){
+      const start=updates[0]._r,end=updates[updates.length-1]._r,raw=new Map(this.rows().map(r=>[r._r,r._raw]));
+      const values=Array.from({length:end-start+1},(_,i)=>(raw.get(start+i)||Array(this.cols.length).fill('')).slice());
+      updates.forEach(r=>values[r._r-start]=this.toRow_(r));
+      this.sheet.getRange(start,1,values.length,this.cols.length).setValues(values);
+    }else updates.forEach((r) => this.sheet.getRange(r._r, 1, 1, this.cols.length).setValues([this.toRow_(r)]));
     if (appended.length) {
       const values = appended.map((r) => this.toRow_(r));
       this.sheet.getRange(appended[0]._r, 1, values.length, this.cols.length).setNumberFormat('@').setValues(values);

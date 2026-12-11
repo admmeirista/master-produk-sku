@@ -172,6 +172,7 @@ function bundleSetStatus_(user, input) {
   if (!LIFECYCLE[input.status]) throw new AppError('Status tidak dikenal');
   if (!lifecycleCheck_(b.Status, input.status, input.reason, 'Bundle ' + b.BundleSKU)) return bundleView_(b);
   if (input.status === STATUS.ACTIVE) {
+    if(b.Status===STATUS.INACTIVE&&shopeeCleanupInactiveIds_().has('bundle:'+b.BundleID))restoreShopeeCleanupComponents_(user,db_('BUNDLE_COMPONENTS').filter(c=>c.BundleID===b.BundleID&&c.Status===STATUS.ACTIVE).map(c=>db_('PRODUCT_VARIANTS').byId(c.VariantID)).filter(Boolean),'Diaktifkan kembali bersama paket '+b.BundleSKU+': '+cleanText(input.reason||'Paket akan dijual kembali'));
     const bad = bundleView_(b).components.filter((c) => c.skuStatus !== STATUS.ACTIVE);
     if (bad.length) throw new AppError('Komponen tidak aktif: ' + bad.map((c) => c.sku).join(', ') + '. Ganti komponennya dulu.');
   }

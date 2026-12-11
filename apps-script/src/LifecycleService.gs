@@ -28,6 +28,7 @@ function productSetStatus_(user, input) {
   if (!lifecycleCheck_(p.Status, to, input.reason, 'Produk ' + p.ProductName)) return productDetail_(p.ProductID);
   const from = p.Status;
   if (to === STATUS.ACTIVE) {
+    if(from===STATUS.INACTIVE&&shopeeCleanupInactiveIds_().has('product:'+p.ProductID))restoreShopeeCleanupComponents_(user,db_('PRODUCT_VARIANTS').filter(v=>v.ProductID===p.ProductID),'Diaktifkan kembali oleh pengguna: '+cleanText(input.reason||'Produk akan dijual kembali'),p.ProductID);
     const live = db_('PRODUCT_VARIANTS').filter((v) => v.ProductID === p.ProductID && [STATUS.ACTIVE, STATUS.DRAFT].indexOf(v.Status) >= 0);
     if (!live.length) throw new AppError('Produk tidak punya Child SKU yang bisa diaktifkan');
   }
@@ -107,6 +108,10 @@ function variantSetStatus_(user, input) {
   if (!v) throw new AppError('Varian tidak ditemukan', [], 'NOT_FOUND');
   const to = input.status;
   if (!LIFECYCLE[to]) throw new AppError('Status tidak dikenal');
+  if(to===STATUS.ACTIVE&&v.Status===STATUS.INACTIVE&&shopeeCleanupInactiveIds_().has('variant:'+v.VariantID)){
+    restoreShopeeCleanupComponents_(user,[v],'Diaktifkan kembali oleh pengguna: '+cleanText(input.reason||'SKU akan dijual kembali'));
+    if(v.Status===STATUS.ACTIVE)return variantView_(v,[]);
+  }
   if (!lifecycleCheck_(v.Status, to, input.reason, 'SKU ' + v.SKU)) return variantView_(v, []);
   if (to !== STATUS.ACTIVE) {
     const others = db_('PRODUCT_VARIANTS').filter((x) => x.ProductID === v.ProductID && x.VariantID !== v.VariantID && x.Status === STATUS.ACTIVE);
